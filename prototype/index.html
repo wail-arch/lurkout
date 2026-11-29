@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arpoza side panel prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* One unit = 1% of a 16:10 panel's width. Everything is sized in rem so the
+   layout is identical at any resolution, or scaled down in a preview. */
+html {
+  font-size: min(1vw, 1.6vh);
+  color-scheme: dark;
+  --bg: #000000;
+  --line: #262b30;
+  --ink: #f4f6f7;        /* live values */
+  --ink-2: #a3adb5;      /* names, units */
+  --ink-3: #76818a;      /* axis, quiet notes */
+  --mark: #c9d1d6;       /* data marks when normal */
+  --track: #2b3238;      /* meter tracks */
+  --set: #5cc8f0;        /* limits, targets and settings that are yours */
+  --caution: #fab219;    /* needs you soon */
+  --critical: #d03b3b;   /* act now (fills) */
+  --critical-ink: #f26a63; /* act now (text and marks on black) */
+  --ok: #0ca30c;         /* finished fine */
+  --sans: "B612", "Segoe UI", system-ui, sans-serif;
+  --num: "B612 Mono", "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  width: 100vw; height: 100vh; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font: 400 1.15rem/1.3 var(--sans);
+  display: grid;
+  grid-template-rows: 4.6rem minmax(0, 1fr);
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 0.15rem solid var(--set); outline-offset: 0.2rem; }
+.num { font-family: var(--num); font-variant-numeric: tabular-nums; }
+.label { color: var(--ink-2); font-size: 1.1rem; }
+small { font-size: 0.5em; font-weight: 400; color: var(--ink-2); }
+.split { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+
+/* ---------- top bar ---------- */
+.bar {
+  display: flex; align-items: center; gap: 2rem;
+  padding: 0 2rem; border-bottom: 1px solid var(--line);
+}
+.modes { display: flex; gap: 0.4rem; height: 100%; }
+.modes button {
+  padding: 0 1.1rem; font-size: 1.35rem; color: var(--ink-3);
+  border-bottom: 0.25rem solid transparent; border-top: 0.25rem solid transparent;
+}
+.modes button[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+.auto { margin-left: -1rem; padding: 0.3rem 0.9rem; font-size: 1.05rem; border: 1px solid var(--line); color: var(--ink-3); }
+.auto[aria-pressed="true"] { color: var(--set); border-color: var(--set); }
+.context { color: var(--ink-2); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clock { font: 700 2rem/1 var(--num); }
+.date { color: var(--ink-2); }
+body[data-mode="idle"] .bar .clock, body[data-mode="idle"] .bar .date { display: none; }
+
+.demo { position: relative; }
+.demo summary {
+  list-style: none; cursor: pointer; color: var(--ink-3); font-size: 1rem;
+  border: 1px dashed var(--ink-3); padding: 0.3rem 0.8rem;
+}
+.demo summary::-webkit-details-marker { display: none; }
+.demo-panel {
+  position: absolute; right: 0; top: 2.6rem; z-index: 20; width: 25rem;
+  background: #0c0f12; border: 1px dashed var(--ink-3); padding: 1rem;
+  display: grid; gap: 0.4rem;
+}
+.demo-panel p { color: var(--ink-3); font-size: 0.95rem; }
+.demo-panel button {
+  text-align: left; padding: 0.45rem 0.8rem; border: 1px solid var(--line);
+  display: flex; justify-content: space-between; font-size: 1.05rem;
+}
+.demo-panel button:hover { border-color: var(--ink-3); }
+.demo-panel kbd { font: 400 0.95rem var(--num); color: var(--ink-3); }
+
+/* ---------- main grid ----------
+   Left column, top to bottom: attention band (only when needed), hardware, then the
+   mode's own content. The side column is full height and never moves. */
+main { display: grid; grid-template-columns: minmax(0, 1fr) 31rem; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
+.alert { grid-column: 1; grid-row: 1; }
+.vitals { grid-column: 1; grid-row: 2; }
+.stage { display: none; grid-column: 1; grid-row: 3; min-height: 0; }
+.side { grid-column: 2; grid-row: 1 / 4; }
+
+/* ---------- attention band ---------- */
+.alert {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.8rem;
+  padding: 1.3rem 2rem; background: var(--caution); color: #000;
+}
+.alert[hidden] { display: none; }
+.alert[data-level="critical"] { background: var(--critical); color: #fff; }
+.alert[data-level="ok"] { background: var(--ok); color: #fff; }
+.alert svg { width: 4.4rem; height: 4.4rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.alert h2 { font: 700 3.2rem/1.05 var(--sans); letter-spacing: -0.01em; }
+.alert p { font-size: 1.5rem; margin-top: 0.35rem; }
+.alert .since { text-align: right; }
+.alert .since b { display: block; font: 700 2.4rem/1 var(--num); }
+.alert .since span { font-size: 1.1rem; }
+.alert.flash { animation: flash 0.5s steps(1) 3; }
+@keyframes flash { 50% { opacity: 0.25; } }
+
+/* ---------- shared marks ---------- */
+.meter { height: 0.55rem; background: var(--track); border-radius: 0.15rem; overflow: hidden; margin-top: 0.45rem; }
+.meter i { display: block; height: 100%; background: var(--mark); border-radius: 0 0.25rem 0.25rem 0; }
+[data-level="caution"] > .meter i { background: var(--caution); }
+[data-level="critical"] > .meter i { background: var(--critical-ink); }
+/* a meter with a pace mark: the fill is what you used, the mark is where even use would be */
+.meter.pace { position: relative; overflow: visible; }
+.meter.pace i { border-radius: 0.15rem 0.25rem 0.25rem 0.15rem; }
+.meter.pace u { position: absolute; top: -0.3rem; bottom: -0.3rem; width: 0.2rem; margin-left: -0.1rem; background: var(--set); }
+.key { display: flex; align-items: center; gap: 0.45rem; font-size: 1rem; color: var(--ink-3); }
+.key u { display: inline-block; width: 0.2rem; height: 1rem; background: var(--set); }
+.spark { position: relative; height: 2.6rem; }
+.spark svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spark .line { fill: none; stroke: var(--mark); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.spark .area { fill: var(--mark); opacity: 0.07; }
+.cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink-3); pointer-events: none; }
+.flag { display: none; align-items: center; gap: 0.35rem; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.flag svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.vital[data-level="caution"] .flag, .device[data-level="caution"] > header .flag, .mem[data-level="caution"] .flag { display: flex; color: var(--caution); }
+.vital[data-level="critical"] .flag, .device[data-level="critical"] > header .flag, .mem[data-level="critical"] .flag { display: flex; color: var(--critical-ink); }
+.threads { display: flex; align-items: flex-end; gap: 2px; height: 4.2rem; margin-top: 0.5rem; border-bottom: 1px solid var(--line); }
+.threads i { flex: 1; min-height: 2px; background: var(--ink-3); border-radius: 2px 2px 0 0; }
+.threads i:nth-child(2n) { margin-right: 0.28rem; }
+.threads i.top { background: var(--ink); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; margin-top: 0.5rem; align-items: baseline; }
+.kv dt { color: var(--ink-2); font-size: 1.1rem; }
+.kv dd { font: 700 1.6rem/1.2 var(--num); text-align: right; }
+.kv dd small { font-size: 0.68em; }
+
+/* ---------- hardware, compact: one row of cells at the top of Code and Idle ---------- */
+.vitals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.vitals .vital { padding: 1rem 2rem 0; }
+.vitals .vital .main { font-size: 4.4rem; }
+body[data-mode="game"] .vitals { display: none; }
+.vital { padding: 1rem 1.4rem 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+.vital:first-child { border-left: 0; }
+.vital .main { font: 700 3.6rem/1.05 var(--num); letter-spacing: -0.03em; margin-top: 0.25rem; white-space: nowrap; }
+.vital .main small { font-size: 0.36em; letter-spacing: 0; }
+.vital[data-level="caution"] .main { color: var(--caution); }
+.vital[data-level="critical"] .main { color: var(--critical-ink); }
+.vital .sub { color: var(--ink-2); font-size: 1.15rem; white-space: nowrap; }
+.vital .foot { margin-top: 0.7rem; padding-bottom: 0.9rem; }
+
+/* ---------- GAME: hardware in full, then frame rate, then network and disk ---------- */
+body[data-mode="game"] .stage-game { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; }
+.devices { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+.device { padding: 1.4rem 2rem 1.4rem; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.device + .device { border-left: 1px solid var(--line); }
+.device h2 { font: 700 1.7rem/1.2 var(--sans); }
+.device h2 span { font-weight: 400; font-size: 1.1rem; color: var(--ink-3); margin-left: 0.8rem; }
+.dmain { display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; margin-top: 0.7rem; }
+.temp { display: flex; align-items: baseline; gap: 0.7rem; }
+.temp output { font: 700 9.5rem/0.82 var(--num); letter-spacing: -0.05em; }
+.temp span { font-size: 2.6rem; color: var(--ink-2); }
+.device[data-level="caution"] .temp output { color: var(--caution); }
+.device[data-level="critical"] .temp output { color: var(--critical-ink); }
+.dreads { display: flex; gap: 2.4rem; padding-bottom: 0.2rem; }
+.dreads dt { color: var(--ink-2); font-size: 1.1rem; }
+.dreads dd { font: 700 2.8rem/1.1 var(--num); }
+.device .spark { flex: 1 1 3.5rem; max-height: 7rem; min-height: 0; height: auto; margin: 1rem 0 0.2rem; }
+.mem { margin-top: 1rem; }
+.mem .split { justify-content: flex-start; }
+.mem .amt { margin-left: auto; color: var(--ink-2); }
+.mem .amt b { font: 700 2.1rem/1 var(--num); color: var(--ink); }
+.mem .meter { height: 0.85rem; margin-top: 0.5rem; }
+.extra { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.trio dt { color: var(--ink-2); font-size: 1.1rem; }
+.trio dd { font: 700 2.5rem/1.3 var(--num); margin-top: 0.3rem; }
+.trio dd small { font-size: 0.6em; }
+
+.perf { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 3rem; align-items: center; padding: 1.3rem 2rem; border-top: 1px solid var(--line); }
+.fps { display: flex; align-items: baseline; gap: 0.7rem; }
+.fps output { font: 700 7.5rem/0.85 var(--num); letter-spacing: -0.05em; }
+.fps span { font-size: 2rem; color: var(--ink-2); }
+.reads { display: grid; grid-template-columns: repeat(3, auto); gap: 0.8rem 2.6rem; }
+.reads dt { color: var(--ink-2); font-size: 1.1rem; white-space: nowrap; }
+.reads dd { font: 700 2.4rem/1.1 var(--num); }
+.reads .is-set dd, .reads .is-set dt { color: var(--set); }
+.limit { border-left: 1px solid var(--line); padding-left: 2.4rem; min-width: 0; }
+.limit b { display: block; font: 700 2.6rem/1.1 var(--sans); margin-top: 0.2rem; }
+.limit p { color: var(--ink-2); font-size: 1.05rem; margin-top: 0.3rem; }
+
+.lower { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.lower .vital { padding: 0.9rem 2rem 0; }
+.lower .vital .main { font-size: 3rem; }
+
+/* ---------- CODE: Claude sessions with live activity ---------- */
+body[data-mode="code"] .stage-code { display: flex; flex-direction: column; padding: 1.2rem 2rem 1.2rem; }
+.stage-code > .label { margin-bottom: 0.4rem; }
+#sessions { flex: 1; min-height: 0; overflow: hidden; }
+.session {
+  display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 15rem; gap: 1.4rem; align-items: start;
+  padding: 1.05rem 0 1.05rem 1.2rem; border-top: 1px solid var(--line); border-left: 0.4rem solid transparent;
+}
+.session[data-state="needs"] { border-left-color: var(--caution); }
+.session[data-state="failed"] { border-left-color: var(--critical); }
+.session .ic { padding-top: 0.2rem; }
+.session h3 { font: 700 2.2rem/1.1 var(--sans); display: flex; align-items: baseline; gap: 1rem; }
+.session h3 span { font: 400 1.2rem var(--sans); color: var(--ink-2); }
+.session[data-state="needs"] h3 span { color: var(--caution); font-weight: 700; }
+.now { font-size: 1.45rem; margin-top: 0.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now b { color: var(--ink-2); }
+.now b, .trail b { font-weight: 400; display: inline-block; min-width: 6.4rem; }
+.trail { list-style: none; padding: 0; margin-top: 0.15rem; }
+.trail li { display: flex; justify-content: space-between; gap: 1rem; color: var(--ink-3); font-size: 1.15rem; line-height: 1.5; }
+.trail li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.trail time { font: 400 1rem/1.7 var(--num); flex: none; }
+.elapsed { font: 700 1.7rem var(--num); text-align: right; margin-bottom: 0.5rem; }
+.elapsed small { font: 400 1rem var(--sans); margin-left: 0.5rem; }
+.s-meta { color: var(--ink-2); font-size: 1.05rem; margin-top: 0.5rem; text-align: right; }
+.g { width: 2.2rem; height: 2.2rem; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+.g-working { fill: var(--ink); animation: pulse 1.6s ease-in-out infinite; }
+.g-needs { stroke: var(--caution); } .g-done { stroke: var(--ok); }
+.g-failed { stroke: var(--critical-ink); } .g-idle { stroke: var(--ink-3); }
+@keyframes pulse { 50% { opacity: 0.3; } }
+
+/* ---------- IDLE ---------- */
+body[data-mode="idle"] .stage-idle { display: flex; flex-direction: column; justify-content: center; padding: 1.5rem 2rem; }
+.bigclock { font: 700 17rem/0.85 var(--num); letter-spacing: -0.05em; }
+.bigdate { font-size: 2.6rem; color: var(--ink-2); margin-top: 1.6rem; }
+.quiet { font-size: 1.4rem; color: var(--ink-3); margin-top: 0.8rem; }
+
+/* ---------- side column ---------- */
+.side { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.side > section { display: none; padding: 1.2rem 1.6rem; border-bottom: 1px solid var(--line); }
+body[data-mode="game"] .side > [data-in~="game"],
+body[data-mode="code"] .side > [data-in~="code"],
+body[data-mode="idle"] .side > [data-in~="idle"] { display: block; }
+.side > section:last-of-type { border-bottom: 0; }
+.minis { margin-top: 0.3rem; }
+.mini { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) auto; gap: 0.8rem; align-items: start; padding: 0.45rem 0; }
+.mini .g { width: 1.6rem; height: 1.6rem; margin-top: 0.1rem; }
+.mini strong { display: block; font-size: 1.4rem; line-height: 1.25; }
+.mini p { color: var(--ink-2); font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini p.prev { color: var(--ink-3); }
+body[data-mode="idle"] .mini p.prev { display: none; }
+.mini p b { font-weight: 400; }
+.mini .m-state { color: var(--ink-2); font-size: 1.05rem; padding-top: 0.3rem; }
+.mini[data-state="needs"] .m-state { color: var(--caution); font-weight: 700; }
+.mini[data-state="needs"] p:not(.prev) { color: var(--ink); }
+.usage { margin-top: 0.7rem; }
+.usage + .usage { margin-top: 1rem; }
+.usage .split b { font: 700 1.7rem var(--num); }
+.usage p { color: var(--ink-3); font-size: 1rem; margin-top: 0.5rem; }
+.usage[data-level="caution"] .split b, .usage[data-level="caution"] p { color: var(--caution); }
+.usage[data-level="critical"] .split b, .usage[data-level="critical"] p { color: var(--critical-ink); }
+.rows { margin-top: 0.5rem; display: grid; gap: 0.5rem; }
+.rows div { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: 0.8rem; align-items: baseline; }
+.rows .num { font-weight: 700; font-size: 1.3rem; }
+.rows span:last-child { color: var(--ink-3); font-size: 1rem; }
+.dcs { margin-top: 0.3rem; }
+.dc { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) auto; gap: 0.8rem; align-items: center; padding: 0.3rem 0; color: var(--ink-2); font-size: 1.3rem; }
+.dc b { font-weight: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc .dot { width: 0.9rem; height: 0.9rem; border-radius: 50%; border: 2px solid var(--ink-3); }
+.dc[data-speaking="true"] { color: var(--ink); font-weight: 700; }
+.dc[data-speaking="true"] .dot { background: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 0.25rem rgba(244, 246, 247, 0.28); }
+.dc span { display: flex; align-items: center; gap: 0.35rem; font-size: 1rem; font-weight: 400; color: var(--ink-3); }
+.dc span svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.none { color: var(--ink-3); margin-top: 0.4rem; }
+
+#tip {
+  position: fixed; z-index: 30; pointer-events: none; padding: 0.4rem 0.7rem;
+  background: #14181c; border: 1px solid var(--ink-3); font: 400 1rem var(--num); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-working, .alert.flash { animation: none; }
+}
+</style>
+</head>
+<body data-mode="game">
+
+<header class="bar">
+  <nav class="modes" aria-label="Display mode">
+    <button data-set-mode="game" aria-pressed="true">Game</button>
+    <button data-set-mode="code" aria-pressed="false">Code</button>
+    <button data-set-mode="idle" aria-pressed="false">Idle</button>
+  </nav>
+  <button class="auto" id="autoBtn" aria-pressed="true" title="Follow whichever app is in front">Auto</button>
+  <div class="context" id="context"></div>
+  <details class="demo">
+    <summary>Demo controls</summary>
+    <div class="demo-panel">
+      <p>Prototype only. These fake what the real app would detect.</p>
+      <button data-front="game">A game comes to the front <kbd>G</kbd></button>
+      <button data-front="code">The terminal comes to the front <kbd>T</kbd></button>
+      <button data-front="idle">You walk away <kbd>I</kbd></button>
+      <button data-demo="needs">Claude asks for permission <kbd>N</kbd></button>
+      <button data-demo="done">Claude finishes a task <kbd>F</kbd></button>
+      <button data-demo="limit">5-hour limit burning fast <kbd>L</kbd></button>
+      <button data-demo="heat">GPU overheats <kbd>H</kbd></button>
+      <button data-demo="mute">Mute or unmute your mic <kbd>M</kbd></button>
+      <button data-demo="call">Leave or join the voice call <kbd>D</kbd></button>
+      <button data-demo="reset">Back to normal <kbd>R</kbd></button>
+      <p>1, 2, 3 pin a mode. A turns Auto back on.</p>
+    </div>
+  </details>
+  <time class="clock num" id="clock"></time>
+  <span class="date" id="date"></span>
+</header>
+
+<main>
+  <section class="alert" id="alert" role="alert" hidden>
+    <svg viewBox="0 0 24 24" id="alertIcon" aria-hidden="true"></svg>
+    <div><h2 id="alertTitle"></h2><p id="alertDetail"></p></div>
+    <div class="since"><b id="alertSince"></b><span id="alertMore"></span></div>
+  </section>
+
+  <!-- hardware, compact (Code and Idle) -->
+  <div class="vitals" id="vitals" aria-label="Hardware"></div>
+
+  <!-- GAME -->
+  <section class="stage stage-game" aria-label="Game">
+    <div class="devices">
+      <article class="device" id="d-cpu">
+        <header class="split"><h2>CPU<span>Ryzen 9 9950X3D</span></h2><span class="flag" data-word="Hot"></span></header>
+        <div class="dmain">
+          <div class="temp"><output id="cT">0</output><span>°C</span></div>
+          <dl class="dreads">
+            <div><dt>Load</dt><dd><span id="cL">0</span><small> %</small></dd></div>
+            <div><dt>Peak</dt><dd><span id="cP">0</span><small> °C</small></dd></div>
+          </dl>
+        </div>
+        <div class="spark" data-series="cpuT" data-unit=" °C"><svg viewBox="0 0 59 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg><div class="cross" hidden></div></div>
+        <div class="mem" id="cMem">
+          <div class="split"><span class="label">Memory</span><span class="flag" data-word="Nearly full"></span><span class="amt"><b id="cM">0</b> of 64 GB</span></div>
+          <div class="meter"><i id="cMm"></i></div>
+        </div>
+        <div class="extra">
+          <div class="split"><span class="label">32 threads</span><span class="label">busiest <b class="num" id="busiest" style="color:var(--ink)">0%</b></span></div>
+          <div class="threads" id="threads" aria-label="Load on each of 32 CPU threads"></div>
+        </div>
+      </article>
+      <article class="device" id="d-gpu">
+        <header class="split"><h2>GPU<span>RTX 5080</span></h2><span class="flag" data-word="Hot"></span></header>
+        <div class="dmain">
+          <div class="temp"><output id="gT">0</output><span>°C</span></div>
+          <dl class="dreads">
+            <div><dt>Load</dt><dd><span id="gL">0</span><small> %</small></dd></div>
+            <div><dt>Peak</dt><dd><span id="gP">0</span><small> °C</small></dd></div>
+          </dl>
+        </div>
+        <div class="spark" data-series="gpuT" data-unit=" °C"><svg viewBox="0 0 59 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg><div class="cross" hidden></div></div>
+        <div class="mem" id="gMem">
+          <div class="split"><span class="label">Video memory</span><span class="flag" data-word="Nearly full"></span><span class="amt"><b id="gM">0</b> of 16 GB</span></div>
+          <div class="meter"><i id="gMm"></i></div>
+        </div>
+        <dl class="extra trio">
+          <div><dt>Power</dt><dd><span id="gpuW">0</span><small> W</small></dd></div>
+          <div><dt>Fan</dt><dd><span id="fan">0</span><small> %</small></dd></div>
+          <div><dt>Hot spot</dt><dd><span id="hot">0</span><small> °C</small></dd></div>
+        </dl>
+      </article>
+    </div>
+    <div class="perf">
+      <div class="fps"><output id="fps">0</output><span>fps</span></div>
+      <dl class="reads">
+        <div><dt>1% low</dt><dd id="low1">0</dd></div>
+        <div><dt>0.1% low</dt><dd id="low01">0</dd></div>
+        <div><dt>Session average</dt><dd id="avgFps">0</dd></div>
+        <div><dt>Frame time</dt><dd><span id="ftNow">0</span><small> ms</small></dd></div>
+        <div><dt>Stutters, last 60 s</dt><dd id="stutters">0</dd></div>
+        <div class="is-set"><dt>Your cap</dt><dd>279</dd></div>
+      </dl>
+      <div class="limit">
+        <span class="label">Held back by</span>
+        <b id="limitBy">GPU</b>
+        <p id="limitWhy"></p>
+      </div>
+    </div>
+    <div class="lower" id="lower" aria-label="Network and disk"></div>
+  </section>
+
+  <!-- CODE -->
+  <section class="stage stage-code" aria-label="Claude Code sessions">
+    <span class="label" id="sessCount"></span>
+    <div id="sessions"></div>
+  </section>
+
+  <!-- IDLE -->
+  <section class="stage stage-idle" aria-label="Clock">
+    <time class="bigclock" id="bigclock"></time>
+    <div class="bigdate" id="bigdate"></div>
+    <div class="quiet" id="quiet"></div>
+  </section>
+
+  <aside class="side">
+    <section data-in="game idle">
+      <span class="label">Claude Code</span>
+      <div class="minis" id="minis"></div>
+    </section>
+    <section data-in="game code idle">
+      <div class="split"><span class="label">Claude usage</span><span class="key"><u></u>even pace</span></div>
+      <div class="usage" id="u5">
+        <div class="split"><span>5-hour limit</span><b id="u5v">0%</b></div>
+        <div class="meter pace"><i id="u5m"></i><u style="left:64%"></u></div>
+        <p id="u5r"></p>
+      </div>
+      <div class="usage" id="uw">
+        <div class="split"><span>Weekly limit</span><b>31%</b></div>
+        <div class="meter pace"><i style="width:31%"></i><u style="left:52%"></u></div>
+        <p>Resets Thursday 09:00. On pace for 60%.</p>
+      </div>
+      <dl class="kv" data-only="code" style="margin-top:0.9rem">
+        <dt>Tokens today</dt><dd>1.84<small> M</small></dd>
+      </dl>
+    </section>
+    <section data-in="code">
+      <span class="label">Local servers</span>
+      <div class="rows">
+        <div><span class="num">:3000</span><span>next dev</span><span>up 2 h 14 min</span></div>
+        <div><span class="num">:5173</span><span>vite</span><span>up 38 min</span></div>
+        <div><span class="num">:5432</span><span>postgres</span><span>up 6 h</span></div>
+      </div>
+    </section>
+    <section data-in="code idle">
+      <span class="label">Network and disk</span>
+      <dl class="kv">
+        <dt>Ping</dt><dd><span id="sPing">0</span><small> ms</small></dd>
+        <dt>Down, up</dt><dd><span id="sNet">0</span><small> Mb/s</small></dd>
+        <dt>Disk C: free</dt><dd>312<small> GB</small></dd>
+      </dl>
+    </section>
+    <section data-in="game code idle">
+      <div class="split"><span class="label">Discord voice</span><span class="label" id="dcChan"></span></div>
+      <div class="dcs" id="dcList"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="tip" hidden></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const CAP = 279, N_FT = 240, N_HIST = 60, T_MIN = 30, T_MAX = 100;
+
+/* ---------- fake data (the native app replaces this block with real sensors) ---------- */
+const TARGET = {
+  game: { cpu: 34, gpu: 97, cpuT: 66, gpuT: 68, ram: 23.4, vram: 11.2, gpuW: 285, fan: 48, ping: 18, down: 2.1, up: 0.4, fps: 237 },
+  code: { cpu: 14, gpu: 6,  cpuT: 49, gpuT: 41, ram: 19.8, vram: 2.1,  gpuW: 38,  fan: 0,  ping: 14, down: 12.4, up: 1.2, fps: 0 },
+  idle: { cpu: 3,  gpu: 2,  cpuT: 41, gpuT: 37, ram: 14.2, vram: 1.4,  gpuW: 24,  fan: 0,  ping: 14, down: 0.3, up: 0.1, fps: 0 },
+};
+function baseDc() {
+  return { on: true, members: [{ name: 'You' }, { name: 'Nassim' }, { name: 'kiro', muted: true }, { name: 'Lena' }] };
+}
+const st = {
+  mode: 'game', front: 'game', auto: true, heat: false, limit: false, tick: 0,
+  ...TARGET.game, jit: 2, busiest: 71, threads: Array.from({ length: 32 }, () => 10),
+  ft: [], hist: { cpuT: [], gpuT: [], ping: [] },
+  pkGpu: 74, pkCpu: 83, played: 72 * 60 + 14, fpsSum: 231 * 4334, fpsN: 4334,
+  u5: 54, dc: baseDc(), okUntil: 0, okText: null,
+};
+/* what each working session cycles through, so the activity feed looks alive */
+const SCRIPT = {
+  arpoza: [['Edit', 'prototype/index.html'], ['Read', 'references/palette.md'], ['Run', 'node validate_palette.js'], ['Search', '"renderVitals" in prototype/'], ['Edit', 'prototype/index.html'], ['Capture', 'preview at 1280 x 800']],
+  relay: [['Run', 'npm test'], ['Read', 'src/routes/session.ts'], ['Edit', 'src/routes/session.ts'], ['Run', 'npm test -- session'], ['Search', '"rateLimit" in src/']],
+};
+const KEEP = 5; /* steps remembered per session: the current one plus up to four before it */
+function baseSessions() {
+  const n = Date.now(), s = (v, t, ago) => ({ v, t, at: n - ago * 1000 });
+  return [
+    { id: 'arpoza', name: 'Arpoza', state: 'working', ctx: 48, tokens: 184, agents: 2, since: n - 12 * 60e3, i: 0,
+      steps: [s('Edit', 'prototype/index.html', 4), s('Read', 'references/palette.md', 19), s('Run', 'node validate_palette.js', 41), s('Search', '"renderVitals" in prototype/', 66), s('Read', 'prototype/index.html', 90)] },
+    { id: 'relay', name: 'relay-api', state: 'working', ctx: 71, tokens: 412, agents: 0, since: n - 31 * 60e3, i: 0,
+      steps: [s('Run', 'npm test', 9), s('Edit', 'src/routes/session.ts', 52), s('Read', 'src/routes/session.ts', 77), s('Search', '"rateLimit" in src/', 101), s('Run', 'npm test -- session', 140)] },
+    { id: 'site', name: 'portfolio-site', state: 'done', ctx: 23, tokens: 61, agents: 0, since: n - 12 * 60e3, i: 0,
+      steps: [s('Finished', 'add dark mode toggle', 720), s('Run', 'npm run build', 760), s('Edit', 'src/theme.css', 815), s('Edit', 'src/components/Header.tsx', 870), s('Read', 'src/theme.css', 905)] },
+  ];
+}
+let sessions = baseSessions();
+
+function approach(key, target, vol, lo, hi) {
+  st[key] = clamp(st[key] + (target - st[key]) * 0.18 + rnd(-vol, vol), lo, hi);
+}
+function simFrame() {
+  const t = TARGET[st.mode];
+  const fpsT = st.heat ? 148 : t.fps;
+  if (!fpsT) return;
+  let ms = 1000 / fpsT * rnd(0.94, 1.07);
+  if (Math.random() < (st.heat ? 0.05 : 0.008)) ms *= rnd(2.2, 3.1);
+  st.ft.push(ms); if (st.ft.length > N_FT) st.ft.shift();
+}
+function simVitals() {
+  const t = TARGET[st.mode];
+  approach('cpu', t.cpu, 4, 1, 100);
+  approach('gpu', t.gpu, st.mode === 'game' ? 1.5 : 2, 0, 99);
+  approach('cpuT', t.cpuT, 1, 30, 95);
+  approach('gpuT', st.heat ? 90 : t.gpuT, 0.6, 30, 92);
+  approach('ram', t.ram, 0.1, 8, 64);
+  approach('vram', t.vram, 0.08, 0.8, 16);
+  approach('gpuW', st.heat ? 240 : t.gpuW, 6, 15, 360);
+  approach('fan', st.heat ? 100 : t.fan, 1, 0, 100);
+  approach('ping', t.ping, 2.5, 6, 200);
+  approach('jit', 2, 0.6, 0, 20);
+  approach('down', t.down, t.down * 0.2, 0, 900);
+  approach('up', t.up, t.up * 0.2, 0, 900);
+  approach('u5', st.limit ? 93 : 54, 0.05, 0, 100);
+  const game = st.mode === 'game';
+  st.threads = st.threads.map((v, i) => {
+    const hot = game ? (i < 12 ? rnd(30, 70) : rnd(3, 20)) : rnd(1, st.cpu * 2.2);
+    return clamp(v + (hot - v) * 0.4, 1, 100);
+  });
+  if (game) st.threads[4] = clamp(st.threads[4] * 0.5 + rnd(62, 84) * 0.5, 0, 100);
+  st.busiest = Math.max(...st.threads);
+  for (const k of ['cpuT', 'gpuT', 'ping']) { st.hist[k].push(st[k]); if (st.hist[k].length > N_HIST) st.hist[k].shift(); }
+  if (game) {
+    st.pkGpu = Math.max(st.pkGpu, st.gpuT); st.pkCpu = Math.max(st.pkCpu, st.cpuT);
+    st.played++; st.fpsSum += fpsNow(); st.fpsN++;
+  }
+}
+function simActivity() {
+  const now = Date.now();
+  for (const s of sessions) if (s.state === 'working' && Math.random() < 0.22) {
+    const sc = SCRIPT[s.id]; s.i = (s.i + 1) % sc.length;
+    s.steps.unshift({ v: sc[s.i][0], t: sc[s.i][1], at: now }); s.steps.length = Math.min(s.steps.length, KEEP);
+    s.ctx = Math.min(96, s.ctx + rnd(0, 0.5)); s.tokens += rnd(1, 6);
+  }
+  for (const m of st.dc.members) m.speaking = !m.muted && Math.random() < (m.speaking ? 0.6 : 0.18);
+}
+function prefill() {
+  st.ft = []; for (let i = 0; i < N_FT; i++) simFrame();
+  for (const k in st.hist) st.hist[k] = [];
+  Object.assign(st, TARGET[st.mode]);
+  const played = st.played, sum = st.fpsSum, n = st.fpsN;
+  for (let i = 0; i < N_HIST; i++) simVitals();
+  Object.assign(st, { played, fpsSum: sum, fpsN: n });
+}
+const fpsNow = () => { const a = st.ft.slice(-4); return a.length ? 1000 / (a.reduce((x, y) => x + y, 0) / a.length) : 0; };
+
+/* ---------- drawing helpers ---------- */
+function path(arr, max, w, h, close, min = 0) {
+  const n = arr.length; if (n < 2) return '';
+  let d = arr.map((v, i) => `${i ? 'L' : 'M'}${(i / (n - 1) * w).toFixed(2)},${(h - clamp((v - min) / (max - min), 0, 1) * h).toFixed(2)}`).join('');
+  return close ? d + `L${w},${h}L0,${h}Z` : d;
+}
+function drawSpark(el, arr, max, min) {
+  $('.line', el).setAttribute('d', path(arr, max, 59, 100, false, min));
+  $('.area', el).setAttribute('d', path(arr, max, 59, 100, true, min));
+}
+const dur = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`; };
+const mmss = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const FMT = { mmss, ago: s => s < 60 ? `${Math.max(0, Math.floor(s))} s ago` : `${dur(s)} ago` };
+function tickTimes() {
+  const now = Date.now();
+  $$('[data-since]').forEach(e => e.textContent = FMT[e.dataset.fmt]((now - +e.dataset.since) / 1000));
+}
+const lvl = (v, warn, crit) => v >= crit ? 'critical' : v >= warn ? 'caution' : '';
+function put(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; } }
+const ICON = {
+  working: '<svg class="g g-working" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/></svg>',
+  needs: '<svg class="g g-needs" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 22 20.5H2Z"/><path d="M12 10v5M12 17.6v.2"/></svg>',
+  done: '<svg class="g g-done" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  failed: '<svg class="g g-failed" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  idle: '<svg class="g g-idle" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg>',
+};
+const ALERT_ICON = {
+  caution: '<path d="M12 3 22.5 21h-21Z"/><path d="M12 10v5.5M12 18v.2"/>',
+  critical: '<path d="M8 2.5h8l5.5 5.5v8L16 21.5H8L2.5 16V8Z"/><path d="M12 7.5v6M12 16.5v.2"/>',
+  ok: '<circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/>',
+};
+const MIC_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9V6a3 3 0 0 1 6 0v5M14.6 14.5A3 3 0 0 1 9 13M5.5 11a6.5 6.5 0 0 0 10.8 4.9M18.5 11a6.5 6.5 0 0 1-.4 2.2M12 17.5V21M4 4l16 16"/></svg>';
+const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22.5 21h-21Z"/></svg>';
+const STATE_WORD = { working: 'working', needs: 'needs you', done: 'done', failed: 'failed', idle: 'idle' };
+const LEVEL = {
+  cpuT: () => lvl(st.cpuT, 85, 93), gpuT: () => lvl(st.gpuT, 80, 87),
+  ram: () => lvl(st.ram / 64 * 100, 85, 95), vram: () => lvl(st.vram / 16 * 100, 90, 97),
+};
+
+/* ---------- hardware cells: the compact top row (Code, Idle) and Game's network and disk row ---------- */
+const CELL = {
+  cpu: { name: 'CPU', main: () => [st.cpuT.toFixed(0), '°C'], sub: () => `${st.cpu.toFixed(0)}% load`, spark: 'cpuT', min: T_MIN, max: T_MAX, unit: ' °C', level: LEVEL.cpuT, word: 'Hot' },
+  gpu: { name: 'GPU', main: () => [st.gpuT.toFixed(0), '°C'], sub: () => `${st.gpu.toFixed(0)}% load`, spark: 'gpuT', min: T_MIN, max: T_MAX, unit: ' °C', level: LEVEL.gpuT, word: 'Hot' },
+  ram: { name: 'Memory', main: () => [st.ram.toFixed(1), 'GB'], sub: () => 'of 64 GB', meter: () => st.ram / 64, level: LEVEL.ram, word: 'Nearly full' },
+  vram: { name: 'Video memory', main: () => [st.vram.toFixed(1), 'GB'], sub: () => 'of 16 GB', meter: () => st.vram / 16, level: LEVEL.vram, word: 'Nearly full' },
+  ping: { name: 'Ping', main: () => [st.ping.toFixed(0), 'ms'], sub: () => `Jitter ${st.jit.toFixed(0)} ms, no packet loss`, spark: 'ping', min: 0, max: 80, unit: ' ms', level: () => lvl(st.ping, 60, 120), word: 'Laggy' },
+  net: { name: 'Network', main: () => [st.down.toFixed(1), 'Mb/s down'], sub: () => `${st.up.toFixed(1)} Mb/s up`, level: () => '', word: '' },
+  disk: { name: 'Disk C:', main: () => ['312', 'GB free'], sub: () => 'of 1.86 TB', meter: () => 1 - 312 / 1862, level: () => '', word: 'Nearly full' },
+};
+const sparkHTML = (series, unit) => `<div class="spark" data-series="${series}" data-unit="${unit}"><svg viewBox="0 0 59 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg><div class="cross" hidden></div></div>`;
+const cellHTML = id => { const v = CELL[id]; return `
+  <div class="vital" data-v="${id}">
+    <div class="split"><span class="label">${v.name}</span><span class="flag">${FLAG}${v.word}</span></div>
+    <div class="main"></div><div class="sub"></div>
+    <div class="foot">${v.spark ? sparkHTML(v.spark, v.unit) : v.meter ? '<div class="meter"><i></i></div>' : ''}</div>
+  </div>`; };
+$('#vitals').innerHTML = ['cpu', 'gpu', 'ram', 'vram'].map(cellHTML).join('');
+$('#lower').innerHTML = ['ping', 'net', 'disk'].map(cellHTML).join('');
+$('#threads').innerHTML = '<i></i>'.repeat(32);
+$$('.flag[data-word]').forEach(e => e.innerHTML = FLAG + e.dataset.word);
+
+function renderVitals() {
+  $('#sPing').textContent = st.ping.toFixed(0);
+  $('#sNet').textContent = `${st.down.toFixed(1)}, ${st.up.toFixed(1)}`;
+  for (const el of $$('.vital')) {
+    const v = CELL[el.dataset.v], [val, unit] = v.main();
+    el.dataset.level = v.level();
+    $('.main', el).innerHTML = `${val}<small> ${unit}</small>`;
+    $('.sub', el).textContent = v.sub();
+    if (v.spark) drawSpark(el, st.hist[v.spark], v.max, v.min);
+    else if (v.meter) $('.meter i', el).style.width = (v.meter() * 100).toFixed(1) + '%';
+  }
+}
+
+/* ---------- game stage ---------- */
+function renderGame() {
+  /* hardware in full */
+  $('#d-cpu').dataset.level = LEVEL.cpuT(); $('#d-gpu').dataset.level = LEVEL.gpuT();
+  $('#cMem').dataset.level = LEVEL.ram(); $('#gMem').dataset.level = LEVEL.vram();
+  $('#cT').textContent = st.cpuT.toFixed(0); $('#cL').textContent = st.cpu.toFixed(0); $('#cP').textContent = st.pkCpu.toFixed(0);
+  $('#gT').textContent = st.gpuT.toFixed(0); $('#gL').textContent = st.gpu.toFixed(0); $('#gP').textContent = st.pkGpu.toFixed(0);
+  $('#cM').textContent = st.ram.toFixed(1); $('#cMm').style.width = (st.ram / 64 * 100) + '%';
+  $('#gM').textContent = st.vram.toFixed(1); $('#gMm').style.width = (st.vram / 16 * 100) + '%';
+  drawSpark($('#d-cpu .spark'), st.hist.cpuT, T_MAX, T_MIN);
+  drawSpark($('#d-gpu .spark'), st.hist.gpuT, T_MAX, T_MIN);
+  const bars = $('#threads').children, top = st.threads.indexOf(st.busiest);
+  st.threads.forEach((v, i) => { bars[i].style.height = v + '%'; bars[i].className = i === top ? 'top' : ''; bars[i].dataset.tip = `Thread ${i + 1}: ${v.toFixed(0)}%`; });
+  $('#busiest').textContent = st.busiest.toFixed(0) + '%';
+  $('#gpuW').textContent = st.gpuW.toFixed(0);
+  $('#fan').textContent = st.fan.toFixed(0);
+  $('#hot').textContent = Math.min(st.gpuT + 11, 99).toFixed(0);
+
+  /* frame rate */
+  const ft = st.ft; if (!ft.length) return;
+  const sorted = [...ft].sort((a, b) => a - b), median = sorted[sorted.length >> 1];
+  const fps = fpsNow();
+  $('#fps').textContent = fps.toFixed(0);
+  $('#low1').textContent = (1000 / sorted[Math.floor(sorted.length * 0.99) - 1]).toFixed(0);
+  $('#low01').textContent = (1000 / sorted[sorted.length - 1]).toFixed(0);
+  $('#avgFps').textContent = (st.fpsSum / st.fpsN).toFixed(0);
+  $('#ftNow').textContent = ft[ft.length - 1].toFixed(1);
+  $('#stutters').textContent = ft.filter(ms => ms > median * 2).length;
+
+  let by, why;
+  if (st.heat && st.gpuT >= 85) { by = 'Heat'; why = `GPU is slowing itself down at ${st.gpuT.toFixed(0)} °C.`; }
+  else if (st.gpu >= 94) { by = 'GPU'; why = `GPU is flat out at ${st.gpu.toFixed(0)}%. Lower graphics settings for more frames.`; }
+  else if (st.busiest >= 90) { by = 'CPU'; why = `One thread is pinned at ${st.busiest.toFixed(0)}%.`; }
+  else if (fps >= CAP - 4) { by = 'Your cap'; why = 'Running at the 279 fps limit you set.'; }
+  else { by = 'Nothing obvious'; why = 'Neither CPU nor GPU is maxed.'; }
+  $('#limitBy').textContent = by; $('#limitWhy').textContent = why;
+}
+
+/* ---------- Claude sessions: live activity ---------- */
+function rows(root, tag, cls, inner) {
+  if (root.children.length !== sessions.length) root.innerHTML = sessions.map(() => `<${tag} class="${cls}">${inner}</${tag}>`).join('');
+  return [...root.children];
+}
+const step = x => x ? `<b>${x.v}</b> ${x.t}` : '';
+function renderSessions() {
+  const active = sessions.filter(s => s.state === 'working' || s.state === 'needs').length;
+  $('#sessCount').textContent = `${sessions.length} Claude Code sessions, ${active} active`;
+  /* show as many earlier steps per session as the space allows */
+  const root = $('#sessions'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const trail = clamp(Math.floor((root.clientHeight / rem / sessions.length - 7) / 1.75), 0, KEEP - 1);
+  rows(root, 'article', 'session', '<span class="ic"></span><div></div><div></div>').forEach((row, i) => {
+    const s = sessions[i], ctx = Math.round(s.ctx), done = s.state === 'done';
+    row.dataset.state = s.state;
+    put(row.children[0], ICON[s.state]);
+    put(row.children[1], `<h3>${s.name}<span>${STATE_WORD[s.state]}</span></h3><p class="now">${step(s.steps[0])}</p>
+      <ol class="trail">${s.steps.slice(1, 1 + trail).map(x => `<li><span>${step(x)}</span><time data-since="${x.at}" data-fmt="ago"></time></li>`).join('')}</ol>`);
+    put(row.children[2], `<div class="elapsed"><span data-since="${s.since}" data-fmt="${done ? 'ago' : 'mmss'}"></span>${done ? '' : `<small>${s.state === 'needs' ? 'waiting' : 'running'}</small>`}</div>
+      <div data-level="${lvl(ctx, 80, 92)}"><div class="split"><span class="label">Context</span><b class="num">${ctx}%</b></div><div class="meter"><i style="width:${ctx}%"></i></div></div>
+      <p class="s-meta">${s.agents ? s.agents + ' subagents, ' : ''}${Math.round(s.tokens)}k tokens</p>`);
+  });
+  rows($('#minis'), 'div', 'mini', '<span class="ic"></span><div></div><span class="m-state"></span>').forEach((row, i) => {
+    const s = sessions[i]; row.dataset.state = s.state;
+    put(row.children[0], ICON[s.state]);
+    put(row.children[1], `<strong>${s.name}</strong><p>${step(s.steps[0])}</p><p class="prev">${step(s.steps[1])}</p>`);
+    put(row.children[2], STATE_WORD[s.state]);
+  });
+  $('#quiet').textContent = active ? `${active} Claude session${active > 1 ? 's' : ''} still working` : 'Nothing running';
+  tickTimes();
+}
+
+/* ---------- Claude usage: how much is used, and whether it lasts until the reset ---------- */
+function pace(used, elapsedFrac, remainMin) {
+  const proj = used / elapsedFrac;
+  if (proj <= 100) return { early: false, text: `On pace for ${proj.toFixed(0)}%.` };
+  const elapsedMin = remainMin * elapsedFrac / (1 - elapsedFrac);
+  const left = (100 - used) / (used / elapsedMin);
+  return { early: true, text: `Runs out in ${dur(left * 60)} at this pace, ${dur((remainMin - left) * 60)} before the reset.` };
+}
+function renderUsage() {
+  const p = pace(st.u5, 0.64, 108);
+  $('#u5').dataset.level = lvl(st.u5, 80, 95) || (p.early ? 'caution' : '');
+  $('#u5v').textContent = st.u5.toFixed(0) + '%';
+  $('#u5m').style.width = st.u5 + '%';
+  $('#u5r').textContent = p.early ? p.text : `Resets in 1 h 48 min. ${p.text}`;
+  return p;
+}
+
+/* ---------- Discord voice ---------- */
+function renderDiscord() {
+  const d = st.dc;
+  $('#dcChan').textContent = d.on ? 'Late Shift' : '';
+  put($('#dcList'), d.on
+    ? d.members.map(m => `<div class="dc" data-speaking="${!!m.speaking && !m.muted}"><i class="dot"></i><b>${m.name}</b>${m.muted ? `<span>${MIC_OFF}muted</span>` : ''}</div>`).join('')
+    : '<p class="none">Not in a voice channel</p>');
+}
+
+/* ---------- attention band: overheating, Claude waiting on you, usage limit, Claude finished ---------- */
+let lastTop = null;
+function renderAlert() {
+  const now = Date.now(), list = [], p = renderUsage();
+  if (st.gpuT >= 87) list.push({ id: 'heat', level: 'critical', title: `GPU at ${st.gpuT.toFixed(0)} °C`, detail: 'Fans at full speed and the frame rate is dropping. Check airflow.', since: st.heatSince });
+  for (const s of sessions) if (s.state === 'needs') list.push({ id: 'needs-' + s.id, level: 'caution', title: 'Claude needs you', detail: `${s.name} asks ${s.steps[0].t}`, since: s.since, unit: 'waiting' });
+  if (st.u5 >= 90) list.push({ id: 'u5', level: 'caution', title: `5-hour limit at ${st.u5.toFixed(0)}%`, detail: p.early ? p.text : 'Resets in 1 h 48 min.' });
+  if (now < st.okUntil) list.push({ id: 'ok', level: 'ok', title: st.okText[0], detail: st.okText[1] });
+  const el = $('#alert'), top = list[0];
+  el.hidden = !top;
+  if (!top) { lastTop = null; return; }
+  el.dataset.level = top.level;
+  $('#alertIcon').innerHTML = ALERT_ICON[top.level];
+  $('#alertTitle').textContent = top.title;
+  $('#alertDetail').textContent = top.detail;
+  $('#alertSince').textContent = top.since ? mmss((now - top.since) / 1000) : '';
+  $('#alertMore').textContent = [top.unit, list.length > 1 ? `+${list.length - 1} more` : ''].filter(Boolean).join(', ');
+  if (top.id !== lastTop) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); lastTop = top.id; }
+}
+
+/* ---------- clock, context, modes ---------- */
+const FRONT = {
+  game: () => `Cyberpunk 2077 is in front, playing for ${dur(st.played)}`,
+  code: () => 'Windows Terminal is in front',
+  idle: () => 'No keyboard or mouse for 9 min',
+};
+function renderClock() {
+  const d = new Date(), hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  $('#clock').textContent = hm; $('#bigclock').textContent = hm;
+  $('#date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  $('#bigdate').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const name = st.mode[0].toUpperCase() + st.mode.slice(1);
+  $('#context').textContent = (st.auto ? '' : `Pinned to ${name}. `) + FRONT[st.front]();
+}
+function setMode(m) {
+  st.mode = m; document.body.dataset.mode = m;
+  $$('[data-set-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setMode === m));
+  $$('[data-only]').forEach(e => e.style.display = e.dataset.only === m ? '' : 'none');
+  $('#autoBtn').setAttribute('aria-pressed', st.auto);
+  prefill(); renderAll();
+}
+const pin = m => { st.auto = false; setMode(m); };
+const toggleAuto = () => { st.auto = !st.auto; setMode(st.auto ? st.front : st.mode); };
+const setFront = f => { st.front = f; setMode(st.auto ? f : st.mode); };
+
+function demo(kind) {
+  const now = Date.now(), relay = sessions.find(s => s.id === 'relay'), arp = sessions.find(s => s.id === 'arpoza');
+  const push = (s, v, t) => { s.steps.unshift({ v, t, at: now }); s.steps.length = Math.min(s.steps.length, KEEP); s.since = now; };
+  if (kind === 'needs') {
+    if (relay.state === 'needs') { relay.state = 'working'; relay.steps.shift(); relay.since = now - 31 * 60e3; }
+    else { relay.state = 'needs'; push(relay, 'Asks', 'to run npm install sharp'); }
+  }
+  if (kind === 'done' && arp.state !== 'done') { arp.state = 'done'; push(arp, 'Finished', 'build the dashboard prototype'); st.okUntil = now + 8000; st.okText = ['Claude finished', 'Arpoza: build the dashboard prototype, 12 min']; }
+  if (kind === 'heat') { st.heat = !st.heat; st.heatSince = now; if (st.heat) { st.front = 'game'; if (st.mode !== 'game') setMode('game'); } }
+  if (kind === 'limit') { st.limit = !st.limit; st.u5 = st.limit ? 93 : 54; }
+  if (kind === 'mute') st.dc.members[0].muted = !st.dc.members[0].muted;
+  if (kind === 'call') st.dc.on = !st.dc.on;
+  if (kind === 'reset') { st.heat = st.limit = false; st.u5 = 54; st.okUntil = 0; sessions = baseSessions(); st.dc = baseDc(); prefill(); }
+  renderAll();
+}
+/* the band first: it changes how much room the session list has */
+function renderAll() { renderAlert(); renderVitals(); renderGame(); renderSessions(); renderDiscord(); renderClock(); }
+
+$$('[data-set-mode]').forEach(b => b.onclick = () => pin(b.dataset.setMode));
+$$('[data-front]').forEach(b => b.onclick = () => setFront(b.dataset.front));
+$$('[data-demo]').forEach(b => b.onclick = () => demo(b.dataset.demo));
+$('#autoBtn').onclick = toggleAuto;
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === '1') pin('game'); if (k === '2') pin('code'); if (k === '3') pin('idle');
+  if (k === 'a') toggleAuto();
+  const front = { g: 'game', t: 'code', i: 'idle' };
+  if (front[k]) setFront(front[k]);
+  const map = { n: 'needs', f: 'done', h: 'heat', l: 'limit', m: 'mute', d: 'call', r: 'reset' };
+  if (map[k]) demo(map[k]);
+});
+
+/* ---------- hover readouts ---------- */
+const tip = $('#tip');
+function showTip(e, text) { tip.hidden = false; tip.textContent = text; tip.style.left = clamp(e.clientX + 14, 0, innerWidth - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(4, e.clientY - tip.offsetHeight - 10) + 'px'; }
+$$('.spark').forEach(el => {
+  const cross = $('.cross', el);
+  el.addEventListener('mousemove', e => {
+    const arr = st.hist[el.dataset.series], r = el.getBoundingClientRect();
+    const i = clamp(Math.round((e.clientX - r.left) / r.width * (arr.length - 1)), 0, arr.length - 1);
+    cross.hidden = false; cross.style.left = (i / (arr.length - 1) * 100) + '%';
+    showTip(e, `${arr.length - 1 - i} s ago: ${arr[i].toFixed(0)}${el.dataset.unit}`);
+  });
+  el.addEventListener('mouseleave', () => { cross.hidden = true; tip.hidden = true; });
+});
+$('#threads').addEventListener('mousemove', e => e.target.dataset.tip ? showTip(e, e.target.dataset.tip) : (tip.hidden = true));
+$('#threads').addEventListener('mouseleave', () => tip.hidden = true);
+
+/* ---------- run ---------- */
+setMode('game');
+setInterval(() => {
+  st.tick++; simFrame();
+  renderAlert();
+  if (st.tick % 4 === 0) { simVitals(); simActivity(); renderVitals(); renderSessions(); renderDiscord(); renderClock(); }
+  renderGame();
+}, 250);
+</script>
+</body>
+</html>
