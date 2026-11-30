@@ -25,6 +25,9 @@ static class Program
         var app = new Application { ShutdownMode = snapshotPath is null ? ShutdownMode.OnMainWindowClose : ShutdownMode.OnExplicitShutdown };
         var panel = new PanelView();
         using var monitor = new HardwareMonitor();
+        using var agents = new AgentHub();
+        agents.Changed += picture => app.Dispatcher.BeginInvoke(() => panel.ShowAgents(picture));
+        agents.Start();
 
         if (snapshotPath is not null)
         {
@@ -42,13 +45,15 @@ static class Program
 
         // "--picture file.png" opens the window as usual and also saves one picture of it after a few
         // seconds: the way to check a run that needs administrator rights.
-        int pictureAt = Array.IndexOf(args, "--picture");
+        // "--after N" waits N seconds before that picture instead of 5.
+        int pictureAt = Array.IndexOf(args, "--picture"), afterAt = Array.IndexOf(args, "--after");
         string? picturePath = pictureAt >= 0 && pictureAt + 1 < args.Length ? args[pictureAt + 1] : null;
+        int pictureTick = afterAt >= 0 && afterAt + 1 < args.Length && int.TryParse(args[afterAt + 1], out int s) ? Math.Max(2, s) : 5;
         int shown = 0;
         monitor.Updated += readings => app.Dispatcher.BeginInvoke(() =>
         {
             panel.Show(readings);
-            if (picturePath is not null && ++shown == 5) SavePicture(panel, picturePath, alreadyOnScreen: true);
+            if (picturePath is not null && ++shown == pictureTick) SavePicture(panel, picturePath, alreadyOnScreen: true);
         });
         monitor.Start();
         return app.Run(new PanelWindow(panel));

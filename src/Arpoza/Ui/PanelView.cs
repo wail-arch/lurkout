@@ -62,10 +62,20 @@ sealed class PanelView : Canvas
         Place(new Border { Width = 1, Height = 50, Background = Theme.Line }, 8 + 333, 567);
         Place(disk = Text("", 12.5, Theme.Ink2), 359, 583);
 
-        // ---- side column (connected in later steps) ----
-        Placeholder("Agents", 46, 200);
-        Placeholder("Usage", 254, 150);
+        // ---- side column ----
+        Place(agents = new AgentsTile(310, 200), 682, 46);
+        Place(usage = new UsageTile(310, 150), 682, 254);
         Placeholder("Discord", 412, 205);
+    }
+
+    readonly AgentsTile agents;
+    readonly UsageTile usage;
+
+    /// <summary>Draws the agent sessions and limits. Called on the screen's own thread.</summary>
+    public void ShowAgents(AgentPicture picture)
+    {
+        agents.Show(picture);
+        usage.Show(picture);
     }
 
     /// <summary>Draws one set of readings. Called on the screen's own thread, about once a second.</summary>
