@@ -1,0 +1,6 @@
+# .NET build output
+bin/
+obj/
+
+# reports written by the sensor test (specific to one run on one PC)
+spikes/sensor-test/report-*.txt
