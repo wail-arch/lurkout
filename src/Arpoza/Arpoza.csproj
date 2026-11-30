@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Arpoza</RootNamespace>
+    <AssemblyName>Arpoza</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Memory discipline. Left alone, .NET sizes its scratch space from the processor's cache,
+         and on a big desktop CPU it lets tens of MB of short-lived data pile up before cleaning.
+         A background-free collector and a hard ceiling on the managed heap keep the panel small. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 48 MB ceiling for managed memory; the panel's live data is a few MB. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="50331648" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Reads temperatures, loads, fans and power from the hardware. -->
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
+
+</Project>
