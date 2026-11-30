@@ -22,6 +22,7 @@ sealed class PanelView : Canvas
     static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
 
     readonly TextBlock status, footprint, clock, date;
+    readonly Border micFlag;
     readonly Half cpu, gpu;
     readonly DieView die = new();
     readonly FanView fan = new();
@@ -38,6 +39,17 @@ sealed class PanelView : Canvas
         Place(Text("Arpoza", 14, Theme.Ink, bold: true), 18, 15);
         Place(status = Text("Starting…", 12, Theme.Ink2), 84, 17);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Height = 46 };
+        micFlag = new Border
+        {
+            Background = Theme.Bad,
+            CornerRadius = new CornerRadius(99),
+            Padding = new Thickness(10, 3, 10, 3),
+            Margin = new Thickness(0, 0, 18, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+            Child = Text("Mic muted", 12, Brushes.White, bold: true),
+        };
+        right.Children.Add(micFlag);
         right.Children.Add(footprint = Centered(Text("", 11, Theme.Ink3), new Thickness(0, 0, 18, 0)));
         right.Children.Add(clock = Centered(Text("", 20, Theme.Ink, bold: true), default));
         right.Children.Add(date = Centered(Text("", 12, Theme.Ink2), new Thickness(10, 0, 0, 0)));
@@ -65,11 +77,21 @@ sealed class PanelView : Canvas
         // ---- side column ----
         Place(agents = new AgentsTile(310, 200), 682, 46);
         Place(usage = new UsageTile(310, 150), 682, 254);
-        Placeholder("Discord", 412, 205);
+        Place(Audio = new AudioTile(310, 205), 682, 412);
     }
 
     readonly AgentsTile agents;
     readonly UsageTile usage;
+
+    /// <summary>The Audio tile; the app wires its buttons to Sonar.</summary>
+    public AudioTile Audio { get; }
+
+    /// <summary>Draws the Sonar mixer, and a red "Mic muted" in the top bar while the mic is muted.</summary>
+    public void ShowAudio(SonarPicture picture)
+    {
+        Audio.Show(picture);
+        micFlag.Visibility = picture.Status == SonarStatus.Live && picture.MicMuted ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     /// <summary>Draws the agent sessions and limits. Called on the screen's own thread.</summary>
     public void ShowAgents(AgentPicture picture)

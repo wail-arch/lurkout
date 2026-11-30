@@ -19,6 +19,10 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        // "--sonar-selftest" mutes Sonar's Aux channel through the same code the Audio tile uses,
+        // then unmutes it, and logs every step to arpoza.log. Aux is chosen because it is usually silent.
+        if (args.Contains("--sonar-selftest")) return SonarSelfTest();
+
         int at = Array.IndexOf(args, "--snapshot");
         string? snapshotPath = at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
 
@@ -28,6 +32,12 @@ static class Program
         using var agents = new AgentHub();
         agents.Changed += picture => app.Dispatcher.BeginInvoke(() => panel.ShowAgents(picture));
         agents.Start();
+        using var sonar = new Sonar();
+        sonar.Changed += picture => app.Dispatcher.BeginInvoke(() => panel.ShowAudio(picture));
+        panel.Audio.MicPressed = sonar.ToggleMic;
+        panel.Audio.MutePressed = sonar.ToggleMute;
+        panel.Audio.VolumeSet = sonar.SetVolume;
+        sonar.Start();
 
         if (snapshotPath is not null)
         {
@@ -56,7 +66,31 @@ static class Program
             if (picturePath is not null && ++shown == pictureTick) SavePicture(panel, picturePath, alreadyOnScreen: true);
         });
         monitor.Start();
-        return app.Run(new PanelWindow(panel));
+        return app.Run(new PanelWindow(panel, sonar.ToggleMic));
+    }
+
+    static int SonarSelfTest()
+    {
+        using var sonar = new Sonar();
+        SonarPicture? seen = null;
+        sonar.Changed += p => seen = p;
+        sonar.Start();
+        bool Wait(Func<SonarPicture, bool> ok, int seconds)
+        {
+            for (int i = 0; i < seconds * 10; i++) { if (seen is { } p && ok(p)) return true; Thread.Sleep(100); }
+            return false;
+        }
+        Log.Write("test", "self-test started");
+        if (!Wait(p => p.Status == SonarStatus.Live, 10)) { Log.Write("test", $"Sonar never became live: {seen?.Status}"); return 2; }
+        bool before = seen!.Channels.First(c => c.Key == "aux").Muted;
+        Log.Write("test", $"aux muted before: {before}");
+        sonar.SetMute("aux", !before);
+        Thread.Sleep(4000);
+        Log.Write("test", $"aux muted after toggle (as Sonar reports): {seen!.Channels.First(c => c.Key == "aux").Muted}");
+        sonar.SetMute("aux", before);
+        Thread.Sleep(4000);
+        Log.Write("test", $"aux muted after restoring: {seen!.Channels.First(c => c.Key == "aux").Muted}");
+        return 0;
     }
 
     static void SavePicture(PanelView panel, string path, bool alreadyOnScreen = false)
@@ -78,13 +112,23 @@ static class Program
 }
 
 /// <summary>
-/// The window. For now an ordinary one; F11 switches to borderless full screen on whichever
-/// monitor it is on, which is how it will live on the side monitor.
+/// The window. F11 switches to borderless full screen on whichever monitor it is on, which is how
+/// it lives on the side monitor. In full screen a click on the panel does not take focus away from
+/// whatever is in front (your game keeps it); double-click the top bar to leave full screen.
+/// Ctrl+Alt+M mutes and unmutes the mic from anywhere, game included.
 /// </summary>
 sealed class PanelWindow : Window
 {
-    public PanelWindow(PanelView panel)
+    const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3, WM_HOTKEY = 0x0312, HotkeyMic = 1;
+    const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000, VK_M = 0x4D;
+
+    readonly PanelView panel;
+    readonly Action toggleMic;
+    bool fullScreen;
+
+    public PanelWindow(PanelView panel, Action toggleMic)
     {
+        (this.panel, this.toggleMic) = (panel, toggleMic);
         Title = "Arpoza";
         Background = Theme.Bg;
         Width = 1296;
@@ -93,16 +137,48 @@ sealed class PanelWindow : Window
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.F11) ToggleFullScreen();
-            else if (e.Key == Key.Escape && WindowStyle == WindowStyle.None) ToggleFullScreen();
+            else if (e.Key == Key.Escape && fullScreen) ToggleFullScreen();
         };
+        panel.MouseLeftButtonDown += (_, e) =>
+        {
+            if (fullScreen && e.ClickCount == 2 && e.GetPosition(panel).Y < 46) ToggleFullScreen();
+        };
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        System.Windows.Interop.HwndSource.FromHwnd(handle).AddHook(Hook);
+        bool shortcut = RegisterHotKey(handle, HotkeyMic, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_M);
+        panel.Audio.Shortcut = shortcut ? "Ctrl+Alt+M" : null;   // taken by another app: no hint shown
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, HotkeyMic);
+        base.OnClosed(e);
+    }
+
+    IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WM_HOTKEY && wParam.ToInt32() == HotkeyMic) { Log.Write("key", "Ctrl+Alt+M"); toggleMic(); handled = true; }
+        else if (msg == WM_MOUSEACTIVATE && fullScreen) { handled = true; return MA_NOACTIVATE; }
+        return IntPtr.Zero;
     }
 
     void ToggleFullScreen()
     {
-        bool goFull = WindowStyle != WindowStyle.None;
+        fullScreen = !fullScreen;
         WindowState = WindowState.Normal;       // must leave maximised before changing the border
-        WindowStyle = goFull ? WindowStyle.None : WindowStyle.SingleBorderWindow;
-        ResizeMode = goFull ? ResizeMode.NoResize : ResizeMode.CanResize;
-        WindowState = goFull ? WindowState.Maximized : WindowState.Normal;
+        WindowStyle = fullScreen ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+        ResizeMode = fullScreen ? ResizeMode.NoResize : ResizeMode.CanResize;
+        WindowState = fullScreen ? WindowState.Maximized : WindowState.Normal;
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint key);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr hwnd, int id);
 }
