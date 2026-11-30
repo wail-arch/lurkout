@@ -64,9 +64,7 @@ sealed class PanelView : Canvas
         gpu = BuildHalf(359, "GPU", fan, "Video memory", CellsKind.Chips);
 
         // ---- frame rate (connected in a later step) ----
-        Place(Tile(666, 108), 8, 451);
-        Place(Text("Frame rate", 18, Theme.Ink, bold: true), 26, 465);
-        Place(Text("Not connected yet", 12.5, Theme.Ink3), 26, 492);
+        Place(frames = new FrameTile(666, 108), 8, 451);
 
         // ---- network and disk ----
         Place(Tile(666, 50), 8, 567);
@@ -82,6 +80,10 @@ sealed class PanelView : Canvas
 
     readonly AgentsTile agents;
     readonly UsageTile usage;
+    readonly FrameTile frames;
+
+    /// <summary>Draws the game's frame rate. Called on the screen's own thread.</summary>
+    public void ShowFrames(FramePicture picture) => frames.Show(picture);
 
     /// <summary>The Audio tile; the app wires its buttons to Sonar.</summary>
     public AudioTile Audio { get; }

@@ -38,14 +38,20 @@ static class Program
         panel.Audio.MutePressed = sonar.ToggleMute;
         panel.Audio.VolumeSet = sonar.SetVolume;
         sonar.Start();
+        // "--game-pid N" measures that process whatever window is in front (for testing).
+        int gameAt = Array.IndexOf(args, "--game-pid");
+        using var frames = new FrameRate { ForcedPid = gameAt >= 0 && gameAt + 1 < args.Length && int.TryParse(args[gameAt + 1], out int g) ? g : 0 };
+        frames.Changed += picture => app.Dispatcher.BeginInvoke(() => panel.ShowFrames(picture));
+        frames.Start();
 
         if (snapshotPath is not null)
         {
-            int seen = 0;
+            int seen = 0, waitAt = Array.IndexOf(args, "--after");
+            int snapshotTick = waitAt >= 0 && waitAt + 1 < args.Length && int.TryParse(args[waitAt + 1], out int w) ? Math.Max(3, w) : 3;
             monitor.Updated += readings => app.Dispatcher.BeginInvoke(() =>
             {
                 panel.Show(readings);
-                if (++seen != 3) return;          // the first readings are incomplete: speeds and loads need two samples
+                if (++seen != snapshotTick) return;   // the first readings are incomplete: speeds and loads need two samples
                 SavePicture(panel, snapshotPath);
                 app.Shutdown();
             });
