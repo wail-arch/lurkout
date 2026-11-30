@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lurkout: separating Claude and Codex</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #17191c; color: #e8eaec; font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.page { max-width: 1100px; margin: 0 auto; padding: 18px 24px 60px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.lede { color: #a9b0b7; margin: 0 0 18px; max-width: 80ch; }
+.pair { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; }
+.cap { font-size: 14px; color: #a9b0b7; margin: 0 0 8px; max-width: 620px; }
+.cap b { color: #e8eaec; }
+.frame { width: 465px; height: 857px; overflow: hidden; border-radius: 6px; border: 1px solid #33383e; background: #050607; }
+.pair > div { width: 465px; }
+
+/* the side column, drawn at its real 310 x 571 units, shown at 2x */
+.col {
+  --tile: #101317; --line: #232a31; --ink: #f4f6f7; --ink2: #a3adb5; --ink3: #6a747d; --track: #262d34;
+  --ok: #2ac24a; --warn: #fab219; --bad: #f0554e; --acc: #5cc8f0;
+  width: 310px; height: 571px; transform: scale(1.5); transform-origin: 0 0; position: relative;
+  font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 12px; line-height: 1.3; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.t { position: absolute; left: 0; width: 310px; background: var(--tile); border-radius: 14px; padding: 0 16px; overflow: hidden; }
+.hd { display: flex; align-items: center; gap: 8px; height: 40px; }
+.hd h3 { margin: 0; font-size: 18px; }
+.hd .mark { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--ink2); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.hd .right { margin-left: auto; font-size: 10.5px; color: var(--ink3); display: flex; align-items: center; gap: 5px; }
+.hd .right u { width: 2px; height: 10px; background: var(--acc); }
+.sec { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 14px; color: var(--ink2); margin: 1px 0 1px; }
+.sec .mark { width: 13px; height: 13px; fill: none; stroke: var(--ink2); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sec::after { content: ""; flex: 1; height: 1px; background: var(--line); margin-left: 4px; }
+
+/* a session row */
+.ses { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0 8px; padding: 2px 0 4px; }
+.ses .ic { width: 16px; height: 16px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; margin-top: 1px; }
+.ses strong { font-size: 14px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.ses p { margin: 0; font-size: 11.5px; line-height: 1.3; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ses .r { text-align: right; }
+.ses .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 99px; }
+.ses .age { display: block; font-size: 10.5px; color: var(--ink3); margin-top: 1px; }
+.ses[data-s="working"] .ic { stroke: var(--acc); } .ses[data-s="working"] .pill { color: var(--acc); background: #5cc8f02b; }
+.ses[data-s="needs"] .ic { stroke: var(--warn); } .ses[data-s="needs"] .pill { color: var(--warn); background: #fab2192b; } .ses[data-s="needs"] p { color: var(--ink); }
+.ses[data-s="needs"]::before { content: ""; position: absolute; left: -10px; top: 4px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--warn); }
+.ses[data-s="done"] .ic { stroke: var(--ok); } .ses[data-s="done"] .pill { color: var(--ok); background: #2ac24a2b; }
+.ses .tool { font-size: 10.5px; color: var(--ink3); font-weight: 400; margin-left: 6px; }
+
+/* a limit row */
+.lim { position: relative; height: 23px; }
+.lim .top { display: flex; align-items: baseline; gap: 8px; }
+.lim .name { font-size: 12px; }
+.lim .note { font-size: 10.5px; color: var(--ink3); flex: 1; white-space: nowrap; overflow: hidden; }
+.lim b { font-size: 14px; }
+.lim .bar { position: relative; height: 4px; border-radius: 2px; background: var(--track); margin-top: 3px; }
+.lim .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--ink); }
+.lim .bar u { position: absolute; top: -3px; width: 2px; height: 10px; background: var(--acc); margin-left: -1px; }
+.more { font-size: 10.5px; color: var(--ink3); }
+
+/* audio, shown greyed: it does not change */
+.audio { opacity: 0.4; }
+.audio .btn { height: 40px; border-radius: 10px; background: #1b2127; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 16px; font-weight: 700; margin-top: 2px; }
+.audio .sl { display: grid; grid-template-columns: 56px 1fr 40px; align-items: center; gap: 6px; height: 21px; font-size: 12.5px; color: var(--ink2); }
+.audio .sl i { display: block; height: 6px; border-radius: 3px; background: var(--ink); }
+.audio .sl b { text-align: right; color: var(--ink); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Separating Claude and Codex</h1>
+  <p class="lede">The side column at its real size, with your sessions and limits from tonight. Only the top two tiles change: Audio is shown greyed for scale. The marks next to each name are simple shapes, not the companies' logos.</p>
+  <div class="pair">
+    <div>
+      <p class="cap"><b>A. One tile per tool.</b> Everything about Claude in one tile, everything about Codex in the other: sessions on top, the two limits underneath.</p>
+      <div class="frame"><div class="col" id="a"></div></div>
+    </div>
+    <div>
+      <p class="cap"><b>B. Agents and Usage kept, each split in two.</b> Sessions from both tools stay in one tile and limits in another, each with a Claude part and a Codex part.</p>
+      <div class="frame"><div class="col" id="b"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const MARK = {
+  claude: '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
+  codex: '<path d="M5 7l5 5-5 5M12 18h7"/>',
+};
+const ICON = {
+  working: '<path d="M12 3a9 9 0 1 0 9 9"/>',
+  needs: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  done: '<path d="M4 12.5l5 5L20 6.5"/>',
+};
+const WORD = { working: 'working', needs: 'needs you', done: 'done' };
+const mark = (k, cls = 'mark') => `<svg class="${cls}" viewBox="0 0 24 24">${MARK[k]}</svg>`;
+
+const claude = {
+  sessions: [
+    { s: 'working', name: 'Lurkout', step: 'Edit AgentTiles.cs', age: 'under a minute' },
+    { s: 'done', name: 'relay-api', step: 'Finished', age: '14 min' },
+  ],
+  more: 0,
+  limits: [['5-hour', 'resets in 4 h 53 min', 1, 0.02], ['weekly', 'resets in 2 d 14 h', 54, 0.63]],
+};
+const codex = {
+  sessions: [
+    { s: 'needs', name: 'Test approval requirement', step: 'May I create codex-approval-test-2.txt on your Desktop?', age: 'under a minute' },
+    { s: 'done', name: 'Say hello', step: 'Finished', age: '11 min' },
+  ],
+  more: 2,
+  limits: [['5-hour', 'resets in 2 h 18 min', 6, 0.54], ['weekly', 'resets in 4 d 20 h', 4, 0.31]],
+};
+
+const ses = (x, tool) => `<div class="ses" data-s="${x.s}">
+  <svg class="ic" viewBox="0 0 24 24">${ICON[x.s]}</svg>
+  <div style="min-width:0"><strong>${x.name}${tool ? `<span class="tool">${tool}</span>` : ''}</strong><p>${x.step}</p></div>
+  <div class="r"><span class="pill">${WORD[x.s]}</span><span class="age">${x.age}</span></div></div>`;
+const lim = ([n, note, pct, pace], label) => `<div class="lim"><div class="top"><span class="name">${label ?? n}</span><span class="note">${note}</span><b>${pct}%</b></div>
+  <div class="bar"><i style="width:${Math.max(pct, 1)}%"></i><u style="left:${pace * 100}%"></u></div></div>`;
+const audio = top => `<div class="t audio" style="top:${top}px;height:205px">
+  <div class="hd"><h3>Audio</h3><span class="right">SteelSeries Sonar</span></div>
+  <div class="btn">🎙 Mic on</div><div style="height:10px"></div>
+  ${['Master', 'Game', 'Chat', 'Media', 'Aux'].map(n => `<div class="sl"><span>${n}</span><i></i><b>100%</b></div>`).join('')}</div>`;
+
+// A: one tile per tool
+const toolTile = (k, name, d, top) => `<div class="t" style="top:${top}px;height:175px">
+  <div class="hd">${mark(k)}<h3>${name}</h3>${d.more ? `<span class="right">+${d.more} more</span>` : ''}</div>
+  ${d.sessions.map(x => ses(x)).join('')}
+  <div style="position:absolute;left:16px;right:16px;bottom:6px">${d.limits.map(l => lim(l)).join('')}</div></div>`;
+document.getElementById('a').innerHTML =
+  toolTile('claude', 'Claude', claude, 0) + toolTile('codex', 'Codex', codex, 183) + audio(366);
+
+// B: Agents and Usage, each split by tool
+const section = (k, name) => `<div class="sec">${mark(k)}${name}</div>`;
+document.getElementById('b').innerHTML =
+  `<div class="t" style="top:0;height:182px"><div class="hd"><h3>Agents</h3><span class="right">+3 more</span></div>
+     ${section('claude', 'Claude')}${ses(claude.sessions[0])}
+     ${section('codex', 'Codex')}${ses(codex.sessions[0])}</div>` +
+  `<div class="t" style="top:190px;height:168px"><div class="hd"><h3>Usage</h3><span class="right"><u></u>even pace</span></div>
+     ${section('claude', 'Claude')}${claude.limits.map(l => lim(l)).join('')}
+     ${section('codex', 'Codex')}${codex.limits.map(l => lim(l)).join('')}</div>` +
+  audio(366);
+</script>
+</body>
+</html>

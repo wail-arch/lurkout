@@ -1,15 +1,15 @@
 using System.IO;
 
-namespace Arpoza.Engine;
+namespace Lurkout.Engine;
 
 /// <summary>
-/// A small text log at %LOCALAPPDATA%\Arpoza\arpoza.log, for finding out why something did not
+/// A small text log at %LOCALAPPDATA%\Lurkout\lurkout.log, for finding out why something did not
 /// happen. It records events and errors, never personal content, and is cut back when it passes 256 KB.
 /// </summary>
 static class Log
 {
     static readonly object Gate = new();
-    public static readonly string Path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Arpoza", "arpoza.log");
+    public static readonly string Path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lurkout", "lurkout.log");
 
     public static void Write(string area, string message)
     {

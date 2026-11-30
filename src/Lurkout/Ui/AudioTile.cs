@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
-using Arpoza.Engine;
+using Lurkout.Engine;
 
-namespace Arpoza.Ui;
+namespace Lurkout.Ui;
 
 /// <summary>
 /// The Audio tile: a big mic mute button and Sonar's mixer channels as sliders.
@@ -51,7 +51,7 @@ sealed class AudioTile : FrameworkElement
             SonarStatus.Starting => "Looking for SteelSeries Sonar…",
             SonarStatus.NotInstalled => "SteelSeries Sonar is not installed.",
             SonarStatus.NotRunning => "Sonar isn't running. Open SteelSeries GG.",
-            SonarStatus.StreamerMode => "Sonar is in Streamer mode. Arpoza controls Classic mode only for now.",
+            SonarStatus.StreamerMode => "Sonar is in Streamer mode. Lurkout controls Classic mode only for now.",
             _ => null,
         };
         if (problem is not null)

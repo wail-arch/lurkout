@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
-using Arpoza.Engine;
+using Lurkout.Engine;
 
-namespace Arpoza.Ui;
+namespace Lurkout.Ui;
 
 /// <summary>
 /// The frame-rate tile. Left: the frame rate now, big, with the session's average under it.

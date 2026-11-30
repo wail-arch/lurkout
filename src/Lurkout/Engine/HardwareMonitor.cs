@@ -4,7 +4,7 @@ using System.Net.NetworkInformation;
 using System.Security.Principal;
 using LibreHardwareMonitor.Hardware;
 
-namespace Arpoza.Engine;
+namespace Lurkout.Engine;
 
 /// <summary>
 /// Reads the hardware once a second on its own thread and publishes a <see cref="Readings"/>.

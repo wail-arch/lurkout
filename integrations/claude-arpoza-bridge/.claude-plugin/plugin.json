@@ -1,5 +1,0 @@
-{
-  "name": "arpoza-bridge",
-  "version": "0.1.0",
-  "description": "Tells the Arpoza side panel on this PC what each Claude session is doing and how much of the usage limits is used."
-}

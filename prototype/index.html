@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arpoza side panel prototype</title>
+<title>Lurkout side panel prototype</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -464,14 +464,14 @@ const st = {
 };
 /* what each working session cycles through, so the activity feed looks alive */
 const SCRIPT = {
-  arpoza: [['Edit', 'prototype/index.html'], ['Read', 'references/palette.md'], ['Run', 'node validate_palette.js'], ['Search', '"renderVitals" in prototype/'], ['Edit', 'prototype/index.html'], ['Capture', 'preview at 1280 x 800']],
+  lurkout: [['Edit', 'prototype/index.html'], ['Read', 'references/palette.md'], ['Run', 'node validate_palette.js'], ['Search', '"renderVitals" in prototype/'], ['Edit', 'prototype/index.html'], ['Capture', 'preview at 1280 x 800']],
   relay: [['Run', 'npm test'], ['Read', 'src/routes/session.ts'], ['Edit', 'src/routes/session.ts'], ['Run', 'npm test -- session'], ['Search', '"rateLimit" in src/']],
 };
 const KEEP = 5; /* steps remembered per session: the current one plus up to four before it */
 function baseSessions() {
   const n = Date.now(), s = (v, t, ago) => ({ v, t, at: n - ago * 1000 });
   return [
-    { id: 'arpoza', name: 'Arpoza', state: 'working', ctx: 48, tokens: 184, agents: 2, since: n - 12 * 60e3, i: 0,
+    { id: 'lurkout', name: 'Lurkout', state: 'working', ctx: 48, tokens: 184, agents: 2, since: n - 12 * 60e3, i: 0,
       steps: [s('Edit', 'prototype/index.html', 4), s('Read', 'references/palette.md', 19), s('Run', 'node validate_palette.js', 41), s('Search', '"renderVitals" in prototype/', 66), s('Read', 'prototype/index.html', 90)] },
     { id: 'relay', name: 'relay-api', state: 'working', ctx: 71, tokens: 412, agents: 0, since: n - 31 * 60e3, i: 0,
       steps: [s('Run', 'npm test', 9), s('Edit', 'src/routes/session.ts', 52), s('Read', 'src/routes/session.ts', 77), s('Search', '"rateLimit" in src/', 101), s('Run', 'npm test -- session', 140)] },
@@ -755,13 +755,13 @@ const toggleAuto = () => { st.auto = !st.auto; setMode(st.auto ? st.front : st.m
 const setFront = f => { st.front = f; setMode(st.auto ? f : st.mode); };
 
 function demo(kind) {
-  const now = Date.now(), relay = sessions.find(s => s.id === 'relay'), arp = sessions.find(s => s.id === 'arpoza');
+  const now = Date.now(), relay = sessions.find(s => s.id === 'relay'), arp = sessions.find(s => s.id === 'lurkout');
   const push = (s, v, t) => { s.steps.unshift({ v, t, at: now }); s.steps.length = Math.min(s.steps.length, KEEP); s.since = now; };
   if (kind === 'needs') {
     if (relay.state === 'needs') { relay.state = 'working'; relay.steps.shift(); relay.since = now - 31 * 60e3; }
     else { relay.state = 'needs'; push(relay, 'Asks', 'to run npm install sharp'); }
   }
-  if (kind === 'done' && arp.state !== 'done') { arp.state = 'done'; push(arp, 'Finished', 'build the dashboard prototype'); st.okUntil = now + 8000; st.okText = ['Claude finished', 'Arpoza: build the dashboard prototype, 12 min']; }
+  if (kind === 'done' && arp.state !== 'done') { arp.state = 'done'; push(arp, 'Finished', 'build the dashboard prototype'); st.okUntil = now + 8000; st.okText = ['Claude finished', 'Lurkout: build the dashboard prototype, 12 min']; }
   if (kind === 'heat') { st.heat = !st.heat; st.heatSince = now; if (st.heat) { st.front = 'game'; if (st.mode !== 'game') setMode('game'); } }
   if (kind === 'limit') { st.limit = !st.limit; st.u5 = st.limit ? 93 : 54; }
   if (kind === 'mute') st.dc.members[0].muted = !st.dc.members[0].muted;

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Lurkout's icon: a little lurker peeking over a ledge, glancing at your second screen.
+       Redrawn as a vector from the ChatGPT image the user picked, so it stays sharp at 16 px. -->
+  <defs>
+    <clipPath id="tile"><rect x="6" y="6" width="244" height="244" rx="58"/></clipPath>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="58" fill="#0b0f17"/>
+  <g clip-path="url(#tile)">
+    <!-- eyes, the right one outlined so the two read apart where they touch -->
+    <circle cx="70" cy="118" r="57" fill="#14e9f6"/>
+    <circle cx="184" cy="118" r="57" fill="#14e9f6" stroke="#0b0f17" stroke-width="3"/>
+    <!-- pupils looking right, with a highlight each -->
+    <circle cx="88" cy="119" r="32" fill="#0b0f17"/>
+    <circle cx="198" cy="119" r="32" fill="#0b0f17"/>
+    <circle cx="98" cy="106" r="12" fill="#f6f2ea"/>
+    <circle cx="208" cy="106" r="12" fill="#f6f2ea"/>
+    <!-- the ledge: covers the bottom of the eyes -->
+    <rect x="0" y="171" width="256" height="85" fill="#0b0f17"/>
+    <rect x="-10" y="175" width="276" height="19" rx="9.5" fill="#f6f2ea"/>
+    <!-- hands gripping the ledge: three fingers each, outlined in the background colour -->
+    <g stroke="#0b0f17" stroke-width="9" stroke-linejoin="round">
+      <path d="M22 196 V164 a8.7 8.7 0 0 1 17.4 0 a8.7 8.7 0 0 1 17.4 0 a8.7 8.7 0 0 1 17.4 0 V196 Z" fill="#0b0f17"/>
+      <path d="M182 196 V164 a8.7 8.7 0 0 1 17.4 0 a8.7 8.7 0 0 1 17.4 0 a8.7 8.7 0 0 1 17.4 0 V196 Z" fill="#0b0f17"/>
+    </g>
+    <path d="M22 196 V164 a8.7 8.7 0 0 1 17.4 0 a8.7 8.7 0 0 1 17.4 0 a8.7 8.7 0 0 1 17.4 0 V196 Z" fill="#f6f2ea"/>
+    <path d="M182 196 V164 a8.7 8.7 0 0 1 17.4 0 a8.7 8.7 0 0 1 17.4 0 a8.7 8.7 0 0 1 17.4 0 V196 Z" fill="#f6f2ea"/>
+    <g stroke="#0b0f17" stroke-width="3.2" stroke-linecap="round">
+      <path d="M39.4 166 V187 M56.8 166 V187 M199.4 166 V187 M216.8 166 V187"/>
+    </g>
+  </g>
+</svg>

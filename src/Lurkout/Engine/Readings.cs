@@ -1,4 +1,4 @@
-namespace Arpoza.Engine;
+namespace Lurkout.Engine;
 
 /// <summary>
 /// One moment's worth of numbers, handed from the engine to the screen. Immutable, so the

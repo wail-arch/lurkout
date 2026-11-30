@@ -1,11 +1,11 @@
 {
-  "name": "arpoza",
-  "owner": { "name": "Arpoza" },
+  "name": "lurkout",
+  "owner": { "name": "Lurkout" },
   "plugins": [
     {
-      "name": "arpoza-bridge",
-      "source": "./claude-arpoza-bridge",
-      "description": "Tells the Arpoza side panel on this PC what each Claude session is doing and how much of the usage limits is used."
+      "name": "lurkout-bridge",
+      "source": "./claude-lurkout-bridge",
+      "description": "Tells the Lurkout side panel on this PC what each Claude session is doing and how much of the usage limits is used."
     }
   ]
 }

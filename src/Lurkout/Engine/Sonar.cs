@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
-namespace Arpoza.Engine;
+namespace Lurkout.Engine;
 
 enum SonarStatus { Starting, NotInstalled, NotRunning, StreamerMode, Live }
 
@@ -19,7 +19,7 @@ sealed record SonarChannel(string Key, string Name, double Volume, bool Muted);
 sealed record SonarPicture(SonarStatus Status, IReadOnlyList<SonarChannel> Channels, bool MicMuted, bool MicSonarMuted = false);
 
 /// <summary>
-/// Reads and drives the SteelSeries Sonar mixer, so a slider moved in Arpoza is the same slider
+/// Reads and drives the SteelSeries Sonar mixer, so a slider moved in Lurkout is the same slider
 /// as in SteelSeries GG, and the other way round.
 ///
 /// Sonar has no published interface. This uses the local one that SteelSeries GG itself and

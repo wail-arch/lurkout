@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using Arpoza.Engine;
+using Lurkout.Engine;
 
-namespace Arpoza.Ui;
+namespace Lurkout.Ui;
 
 /// <summary>
 /// The whole screen, laid out on a fixed 1000 x 625 canvas. The window stretches this canvas
@@ -36,7 +36,7 @@ sealed class PanelView : Canvas
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
 
         // ---- top bar ----
-        Place(Text("Arpoza", 14, Theme.Ink, bold: true), 18, 15);
+        Place(Text("Lurkout", 14, Theme.Ink, bold: true), 18, 15);
         Place(status = Text("Starting…", 12, Theme.Ink2), 84, 17);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Height = 46 };
         micFlag = new Border
@@ -73,13 +73,12 @@ sealed class PanelView : Canvas
         Place(disk = Text("", 12.5, Theme.Ink2), 359, 583);
 
         // ---- side column ----
-        Place(agents = new AgentsTile(310, 200), 682, 46);
-        Place(usage = new UsageTile(310, 150), 682, 254);
+        Place(claude = new ToolTile(Tool.Claude, 310, 175), 682, 46);
+        Place(codex = new ToolTile(Tool.Codex, 310, 175), 682, 229);
         Place(Audio = new AudioTile(310, 205), 682, 412);
     }
 
-    readonly AgentsTile agents;
-    readonly UsageTile usage;
+    readonly ToolTile claude, codex;
     readonly FrameTile frames;
 
     /// <summary>Draws the game's frame rate. Called on the screen's own thread.</summary>
@@ -98,8 +97,8 @@ sealed class PanelView : Canvas
     /// <summary>Draws the agent sessions and limits. Called on the screen's own thread.</summary>
     public void ShowAgents(AgentPicture picture)
     {
-        agents.Show(picture);
-        usage.Show(picture);
+        claude.Show(picture);
+        codex.Show(picture);
     }
 
     /// <summary>Draws one set of readings. Called on the screen's own thread, about once a second.</summary>

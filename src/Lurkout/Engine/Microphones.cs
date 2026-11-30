@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Arpoza.Engine;
+namespace Lurkout.Engine;
 
 /// <summary>
 /// Mutes and unmutes microphones at the Windows level, through Windows' own audio API.

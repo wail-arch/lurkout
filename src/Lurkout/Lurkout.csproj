@@ -4,10 +4,12 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <RootNamespace>Arpoza</RootNamespace>
-    <AssemblyName>Arpoza</AssemblyName>
+    <RootNamespace>Lurkout</RootNamespace>
+    <AssemblyName>Lurkout</AssemblyName>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The program file's icon (Explorer, desktop shortcuts). Rebuilt by assets\make-icon.ps1. -->
+    <ApplicationIcon>..\..\assets\lurkout.ico</ApplicationIcon>
 
     <!-- Memory discipline. Left alone, .NET sizes its scratch space from the processor's cache,
          and on a big desktop CPU it lets tens of MB of short-lived data pile up before cleaning.
@@ -15,6 +17,11 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <ServerGarbageCollector>false</ServerGarbageCollector>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The same icon inside the app, for the window's title bar and the taskbar. -->
+    <Resource Include="..\..\assets\lurkout.ico" Link="lurkout.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- 48 MB ceiling for managed memory; the panel's live data is a few MB. -->

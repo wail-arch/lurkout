@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Arpoza.Engine;
+namespace Lurkout.Engine;
 
 enum FrameStatus { NoCounter, NoGame, Starting, Live }
 
@@ -40,7 +40,15 @@ sealed class FrameRate : IDisposable
     ];
 
     static readonly string[] LibraryFolders = [@"\steamapps\common\", @"\Epic Games\", @"\GOG Galaxy\Games\", @"\XboxGames\", @"\Riot Games\", @"\EA Games\", @"\Ubisoft Game Launcher\games\"];
-    static readonly HashSet<string> NeverGames = new(StringComparer.OrdinalIgnoreCase) { "explorer", "Arpoza", "dwm", "ApplicationFrameHost", "ShellExperienceHost", "SearchHost", "StartMenuExperienceHost", "LockApp", "TextInputHost" };
+    static readonly HashSet<string> NeverGames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer", "Lurkout", "dwm", "ApplicationFrameHost", "ShellExperienceHost", "SearchHost", "StartMenuExperienceHost", "LockApp", "TextInputHost",
+        // apps that often fill the screen but are not games
+        "Discord", "chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "Spotify", "Code", "Cursor", "Claude", "Codex", "ChatGPT",
+        "Teams", "ms-teams", "slack", "WhatsApp", "Telegram", "Notion", "Figma", "obs64", "vlc", "mpc-hc64", "Photoshop", "devenv", "rider64", "idea64",
+        "steam", "steamwebhelper", "EpicGamesLauncher", "EADesktop", "RiotClientServices", "Battle.net", "GalaxyClient", "SteelSeriesGG", "SteelSeriesGGClient",
+        "WindowsTerminal", "powershell", "pwsh", "cmd", "mstsc", "Taskmgr",
+    };
 
     public event Action<FramePicture>? Changed;
 
@@ -115,7 +123,7 @@ sealed class FrameRate : IDisposable
 
         var info = new ProcessStartInfo(counter!)
         {
-            ArgumentList = { "--output_stdout", "--no_console_stats", "--process_id", pid.ToString(CultureInfo.InvariantCulture), "--session_name", "ArpozaFrameRate", "--stop_existing_session", "--terminate_on_proc_exit" },
+            ArgumentList = { "--output_stdout", "--no_console_stats", "--process_id", pid.ToString(CultureInfo.InvariantCulture), "--session_name", "LurkoutFrameRate", "--stop_existing_session", "--terminate_on_proc_exit" },
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
@@ -124,7 +132,7 @@ sealed class FrameRate : IDisposable
         };
         presentMon = Process.Start(info);
         if (presentMon is null) return;
-        if (job != IntPtr.Zero) AssignProcessToJobObject(job, presentMon.Handle);   // dies with Arpoza, even on a crash
+        if (job != IntPtr.Zero) AssignProcessToJobObject(job, presentMon.Handle);   // dies with Lurkout, even on a crash
         var started = presentMon;
         _ = Task.Run(() => Read(started));
         _ = Task.Run(async () => { while (await started.StandardError.ReadLineAsync() is { } line) if (line.Length > 0) Log.Write("fps", "PresentMon: " + line); });
@@ -221,8 +229,11 @@ sealed class FrameRate : IDisposable
 
         var monitor = MonitorFromWindow(window, 2 /* nearest */);
         var info = new MonitorInfoEx { Size = Marshal.SizeOf<MonitorInfoEx>() };
+        // A game in full screen or borderless full screen covers its monitor with no title bar. A
+        // maximized app also covers it, so maximized windows and windows with a title bar do not count.
         bool coversScreen = GetMonitorInfo(monitor, ref info) && GetWindowRect(window, out var r)
-            && r.Left <= info.Monitor.Left && r.Top <= info.Monitor.Top && r.Right >= info.Monitor.Right && r.Bottom >= info.Monitor.Bottom;
+            && r.Left <= info.Monitor.Left && r.Top <= info.Monitor.Top && r.Right >= info.Monitor.Right && r.Bottom >= info.Monitor.Bottom
+            && !IsZoomed(window) && (GetWindowLong(window, -16 /* style */) & 0x00C00000 /* title bar */) != 0x00C00000;
         bool inLibrary = LibraryFolders.Any(folder => path.Contains(folder, StringComparison.OrdinalIgnoreCase));
         if (!coversScreen && !inLibrary) return (0, "", 0);
 
@@ -332,6 +343,8 @@ sealed class FrameRate : IDisposable
     [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window, out int pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, int flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfoEx info);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string device, int mode, ref DevMode devMode);

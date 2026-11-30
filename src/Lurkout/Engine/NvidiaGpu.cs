@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Arpoza.Engine;
+namespace Lurkout.Engine;
 
 /// <summary>
 /// Reads an NVIDIA graphics card straight from NVIDIA's own library (nvml.dll, installed with

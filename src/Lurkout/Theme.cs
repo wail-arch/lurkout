@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace Arpoza;
+namespace Lurkout;
 
 /// <summary>How a value is doing. Drives every colour that means "state".</summary>
 enum Level { Fine, Warn, Bad }

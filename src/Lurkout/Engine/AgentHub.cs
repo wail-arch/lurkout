@@ -4,7 +4,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 
-namespace Arpoza.Engine;
+namespace Lurkout.Engine;
 
 /// <summary>What an agent session is doing, as the panel shows it.</summary>
 enum AgentState { Working, NeedsYou, Done, Stopped, Quiet }
@@ -24,7 +24,11 @@ sealed record AgentSession(
 sealed record LimitWindow(double PercentUsed, DateTime? ResetsAtUtc);
 
 /// <summary>Everything the side column shows about agents, handed to the screen in one piece.</summary>
-sealed record AgentPicture(IReadOnlyList<AgentSession> Sessions, LimitWindow? ClaudeFiveHour, LimitWindow? ClaudeWeekly, DateTime? ClaudeLimitsAtUtc, bool BridgeListening);
+sealed record AgentPicture(
+    IReadOnlyList<AgentSession> Sessions,
+    LimitWindow? ClaudeFiveHour, LimitWindow? ClaudeWeekly, DateTime? ClaudeLimitsAtUtc,
+    LimitWindow? CodexFiveHour, LimitWindow? CodexWeekly, DateTime? CodexLimitsAtUtc,
+    bool BridgeListening);
 
 /// <summary>
 /// Receives what the Claude add-on reports and keeps the current picture of every session.
@@ -51,6 +55,7 @@ sealed class AgentHub : IDisposable
 
     public void Start()
     {
+        Load();
         try
         {
             listener = new TcpListener(IPAddress.Loopback, Port);
@@ -60,11 +65,79 @@ sealed class AgentHub : IDisposable
         }
         catch (SocketException)
         {
-            // The port is taken, most likely by a second copy of Arpoza. Run without the bridge.
+            // The port is taken, most likely by a second copy of Lurkout. Run without the bridge.
             listening = false;
         }
         _ = Task.Run(TickLoop);
+        _ = Task.Run(SaveLoop);
         Publish();
+    }
+
+    // ------------------------------------------------------------------ remembering Claude across restarts
+
+    /// <summary>
+    /// Claude's sessions and limits only arrive as reports, so without this the Claude tile would be
+    /// empty after every restart until Claude's next step. A few KB in Lurkout's own folder.
+    /// Codex needs none of this: its files are re-read on start.
+    /// </summary>
+    static readonly string StatePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lurkout", "claude-state.json");
+
+    sealed record SavedClaude(List<AgentSession> Sessions, LimitWindow? FiveHour, LimitWindow? Weekly, DateTime? LimitsAt);
+
+    bool dirty;
+
+    void Load()
+    {
+        try
+        {
+            if (!File.Exists(StatePath)) return;
+            var saved = JsonSerializer.Deserialize<SavedClaude>(File.ReadAllText(StatePath));
+            if (saved is null) return;
+            var now = DateTime.UtcNow;
+            lock (gate)
+            {
+                foreach (var s in saved.Sessions.Where(s => s.Tool == "Claude" && now - s.LastHeardUtc < TimeSpan.FromHours(2)))
+                    sessions[s.Id] = s.State == AgentState.Working && now - s.LastHeardUtc > TimeSpan.FromMinutes(10)
+                        ? s with { State = AgentState.Quiet, StateSinceUtc = s.LastHeardUtc } : s;
+                (fiveHour, weekly, limitsAt) = (saved.FiveHour, saved.Weekly, saved.LimitsAt);
+            }
+            Log.Write("claude", $"remembered {sessions.Count} session(s) and limits from {saved.LimitsAt?.ToLocalTime():HH:mm}");
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log.Write("claude", $"could not read the saved state: {e.Message}");
+        }
+    }
+
+    async Task SaveLoop()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop.Token))
+            {
+                SavedClaude state;
+                lock (gate)
+                {
+                    // Only the copy that receives Claude's reports saves, so a second copy never overwrites it.
+                    if (!dirty || !listening) continue;
+                    dirty = false;
+                    state = new SavedClaude([.. sessions.Values.Where(s => s.Tool == "Claude")], fiveHour, weekly, limitsAt);
+                }
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(StatePath)!);
+                    var temp = StatePath + ".tmp";
+                    File.WriteAllText(temp, JsonSerializer.Serialize(state));
+                    File.Move(temp, StatePath, overwrite: true);   // whole file or nothing, even if Lurkout is closed mid-write
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Log.Write("claude", $"could not save the state: {e.Message}");
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 
     public void Dispose()
@@ -197,9 +270,30 @@ sealed class AgentHub : IDisposable
                     var since = old is not null && old.State == next ? old.StateSinceUtc : now;
                     sessions[id] = new AgentSession(id, "Claude", project, next, step, since, now, context);
                 }
+                dirty = true;
             }
             Publish();
         }
+    }
+
+    // ------------------------------------------------------------------ Codex
+
+    LimitWindow? codexFive, codexWeek;
+    DateTime? codexAt;
+
+    /// <summary>Replaces every Codex session with what the Codex watcher sees now. Redraws only when something changed.</summary>
+    public void ReportCodex(IReadOnlyList<AgentSession> codex, LimitWindow? five, LimitWindow? week, DateTime? at)
+    {
+        bool changed;
+        lock (gate)
+        {
+            var old = sessions.Values.Where(s => s.Tool == "Codex").OrderBy(s => s.Id).ToList();
+            changed = !old.SequenceEqual(codex.OrderBy(s => s.Id)) || codexFive != five || codexWeek != week || codexAt != at;
+            foreach (var s in old) sessions.Remove(s.Id);
+            foreach (var s in codex) sessions[s.Id] = s;
+            (codexFive, codexWeek, codexAt) = (five, week, at);
+        }
+        if (changed) Publish();
     }
 
     // ------------------------------------------------------------------ keeping the picture honest
@@ -216,6 +310,8 @@ sealed class AgentHub : IDisposable
                 {
                     foreach (var s in sessions.Values.ToList())
                     {
+                        if (s.Tool != "Claude") continue;   // Codex sessions are kept honest by their watcher
+                        dirty = true;
                         // Working but silent for 10 minutes: probably stuck, or the app was closed mid-turn.
                         if (s.State == AgentState.Working && now - s.LastHeardUtc > TimeSpan.FromMinutes(10))
                             sessions[s.Id] = s with { State = AgentState.Quiet, StateSinceUtc = s.LastHeardUtc };
@@ -239,7 +335,7 @@ sealed class AgentHub : IDisposable
                 .OrderBy(s => s.State switch { AgentState.NeedsYou => 0, AgentState.Working => 1, AgentState.Quiet => 2, _ => 3 })
                 .ThenByDescending(s => s.LastHeardUtc)
                 .ToList();
-            picture = new AgentPicture(order, fiveHour, weekly, limitsAt, listening);
+            picture = new AgentPicture(order, fiveHour, weekly, limitsAt, codexFive, codexWeek, codexAt, listening);
         }
         Changed?.Invoke(picture);
     }

@@ -3,17 +3,17 @@ import type { Hook, Register } from 'claude-code'
 /** The engine interface every hook receives as `$`. */
 type Engine = Parameters<Hook<'session.end'>>[0]
 
-// The Arpoza panel listens here. 127.0.0.1 is this PC only: nothing leaves the machine.
-const ARPOZA = 'http://127.0.0.1:47613/event'
+// The Lurkout panel listens here. 127.0.0.1 is this PC only: nothing leaves the machine.
+const LURKOUT = 'http://127.0.0.1:47613/event'
 
 type Kind = 'start' | 'working' | 'step' | 'needs' | 'done' | 'stopped' | 'end' | 'measure'
 
 /**
- * Reports each session's state to the Arpoza side panel: working, the step it is on,
+ * Reports each session's state to the Lurkout side panel: working, the step it is on,
  * waiting for the person's approval, finished, and the usage limits Claude itself reports.
  *
  * Only labels go out (a file name, a command's first word), never file contents or prompts.
- * Every report is fire-and-forget: if Arpoza is closed the report is dropped and Claude
+ * Every report is fire-and-forget: if Lurkout is closed the report is dropped and Claude
  * carries on exactly as it would without this add-on.
  */
 let session = ''
@@ -23,7 +23,7 @@ function send($: Engine, kind: Kind, extra: Record<string, unknown> = {}): void 
   void (async () => {
     if (session === '') session = await $.session.id()
     if (project === '') project = folderName(await $.session.cwd())
-    await $.http.fetch(ARPOZA, {
+    await $.http.fetch(LURKOUT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ session, project, kind, ...extra }),
@@ -78,7 +78,7 @@ export const register: Register = on => {
   })
 }
 
-/** "C:\Users\Wail\Desktop\Arpoza" → "Arpoza" */
+/** "C:\Users\Wail\Desktop\Lurkout" → "Lurkout" */
 function folderName(path: string): string {
   const parts = path.split(/[\\/]+/).filter(p => p.length > 0)
   return parts[parts.length - 1] ?? path

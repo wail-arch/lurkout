@@ -4,10 +4,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Arpoza.Engine;
-using Arpoza.Ui;
+using Lurkout.Engine;
+using Lurkout.Ui;
 
-namespace Arpoza;
+namespace Lurkout;
 
 static class Program
 {
@@ -20,7 +20,7 @@ static class Program
     static int Main(string[] args)
     {
         // "--sonar-selftest" mutes Sonar's Aux channel through the same code the Audio tile uses,
-        // then unmutes it, and logs every step to arpoza.log. Aux is chosen because it is usually silent.
+        // then unmutes it, and logs every step to lurkout.log. Aux is chosen because it is usually silent.
         if (args.Contains("--sonar-selftest")) return SonarSelfTest();
 
         int at = Array.IndexOf(args, "--snapshot");
@@ -32,6 +32,9 @@ static class Program
         using var agents = new AgentHub();
         agents.Changed += picture => app.Dispatcher.BeginInvoke(() => panel.ShowAgents(picture));
         agents.Start();
+        using var codex = new CodexWatcher();
+        codex.Changed += agents.ReportCodex;
+        codex.Start();
         using var sonar = new Sonar();
         sonar.Changed += picture => app.Dispatcher.BeginInvoke(() => panel.ShowAudio(picture));
         panel.Audio.MicPressed = sonar.ToggleMic;
@@ -135,7 +138,8 @@ sealed class PanelWindow : Window
     public PanelWindow(PanelView panel, Action toggleMic)
     {
         (this.panel, this.toggleMic) = (panel, toggleMic);
-        Title = "Arpoza";
+        Title = "Lurkout";
+        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/lurkout.ico"));
         Background = Theme.Bg;
         Width = 1296;
         Height = 849;

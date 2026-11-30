@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-namespace Arpoza.Ui;
+namespace Lurkout.Ui;
 
 /// <summary>
 /// The thermometer both hardware shapes share: 40 marks from 30 to 100 °C. Marks light up one
