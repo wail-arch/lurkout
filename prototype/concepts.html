@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arpoza side panel: two original concepts</title>
+<style>
+/* ================= the page around the mock-ups ================= */
+* { box-sizing: border-box; }
+body { margin: 0; background: #17191c; color: #e8eaec; font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.page { max-width: 1560px; margin: 0 auto; padding: 18px 24px 80px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.lede { color: #a9b0b7; margin: 0 0 12px; max-width: 78ch; }
+.controls { position: sticky; top: 0; z-index: 5; background: #17191c; padding: 10px 0; display: flex; flex-wrap: wrap; gap: 10px 22px; border-bottom: 1px solid #2a2e33; margin-bottom: 18px; }
+.ctl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #a9b0b7; }
+.seg { display: flex; border: 1px solid #3a4047; border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; color: #c9cfd5; background: none; border: 0; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid #3a4047; }
+.seg button[aria-pressed="true"] { background: #e8eaec; color: #111; }
+.seg button:focus-visible { outline: 2px solid #6fd3ff; outline-offset: -2px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+body[data-view="c"] .pair, body[data-view="d"] .pair { grid-template-columns: 1fr; }
+body[data-view="c"] .col-d, body[data-view="d"] .col-c { display: none; }
+body:not([data-view="both"]) .pair > div { width: 100%; max-width: calc((100vh - 250px) * 1.6); margin: 0 auto; }
+.cap { font-size: 13px; color: #a9b0b7; margin: 0 0 6px; }
+.cap b { color: #e8eaec; }
+.frame { position: relative; overflow: hidden; border: 1px solid #33383e; border-radius: 6px; background: #000; }
+.notes { margin: 10px 0 0; padding-left: 18px; color: #a9b0b7; font-size: 13.5px; }
+.notes li { margin: 3px 0; }
+.notes b { color: #e8eaec; }
+
+/* ================= shared by both concepts (drawn at 1000 x 625, then scaled) ================= */
+.skin {
+  --ok: #2ac24a; --warn: #fab219; --bad: #f0554e; --badfill: #d03b3b;
+  position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  width: 1000px; height: 625px; background: var(--bg); color: var(--ink);
+  font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums;
+  display: grid; grid-template-rows: 46px minmax(0, 1fr);
+  --lv: var(--ok); --lvn: var(--ink); --fill: var(--mark);
+}
+.skin [data-level=""] { --lv: var(--ok); --lvn: var(--ink); --fill: var(--mark); }
+.skin [data-level="warn"] { --lv: var(--warn); --lvn: var(--warn); --fill: var(--warn); }
+.skin [data-level="bad"] { --lv: var(--bad); --lvn: var(--bad); --fill: var(--bad); }
+.skin small { font-size: 0.55em; font-weight: 400; color: var(--ink2); margin-left: 2px; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.s-bar { display: flex; align-items: center; gap: 16px; padding: 0 18px; }
+.s-bar nav { display: flex; gap: 4px; align-items: center; }
+.tab { padding: 6px 12px; font-size: 14px; color: var(--ink3); }
+.tab.on { color: var(--ink); font-weight: 700; }
+.auto { font-size: 11px; color: var(--acc); border: 1px solid var(--acc); padding: 2px 9px; border-radius: 99px; }
+.ctx { flex: 1; color: var(--ink2); }
+.clk { font-size: 20px; font-weight: 700; }
+.dt { color: var(--ink2); }
+.s-main { display: grid; grid-template-columns: minmax(0, 1fr) 310px; min-height: 0; }
+.s-left, .s-side { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.split { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ban { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 11px 18px; background: var(--warn); color: #000; flex: none; }
+.ban[data-level="bad"] { background: var(--badfill); color: #fff; }
+.ban .ic { width: 36px; height: 36px; }
+.ban h3 { margin: 0; font-size: 27px; line-height: 1.05; }
+.ban p { margin: 2px 0 0; font-size: 13px; }
+.ban .when { text-align: right; }
+.ban .when b { display: block; font-size: 20px; }
+.ban .when span { font-size: 11px; }
+
+/* ================= C. Cutaway: the PC itself, drawn as a heat picture ================= */
+.dir-c { --bg: #05070b; --line: #2c394b; --edge: #1a2230; --ink: #eef2f6; --ink2: #93a1b3; --ink3: #5f6d7f; --track: #1c2533; --mark: #c9d4e0; --acc: #6fd3ff; }
+.dir-c .s-bar { border-bottom: 1px solid var(--edge); }
+.dir-c .tab.on { box-shadow: inset 0 -2px 0 var(--acc); }
+.dir-c .s-main { gap: 8px; padding: 8px; }
+.dir-c .s-left, .dir-c .s-side { gap: 8px; }
+.dir-c .t { border: 1px solid var(--edge); border-radius: 10px; padding: 11px 16px; min-width: 0; min-height: 0; overflow: hidden; }
+.dir-c .s-side .t:last-child { flex: 1; }
+.dir-c .ban { border-radius: 10px; }
+.rig { flex: 1; min-height: 0; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.rig svg { width: 100%; height: 100%; display: block; }
+.rig .ln { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.rig .ln2 { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+.rig text { font-family: inherit; }
+.rig .h1 { fill: var(--ink); font-size: 15px; font-weight: 700; }
+.rig .m { fill: var(--ink3); font-size: 11px; font-weight: 400; }
+.rig .big { fill: var(--lvn); font-size: 78px; font-weight: 700; letter-spacing: -2px; }
+.rig .mid { fill: var(--lvn); font-size: 44px; font-weight: 700; letter-spacing: -1px; }
+.rig .u { fill: var(--ink2); font-size: 22px; font-weight: 400; letter-spacing: 0; }
+.rig .l { fill: var(--ink2); font-size: 12.5px; }
+.rig .v { fill: var(--ink); font-weight: 700; }
+.rig .st { fill: var(--lv); font-size: 12px; font-weight: 700; }
+.rig [data-level=""] .st { display: none; }
+.rig .hot { filter: drop-shadow(0 0 10px var(--glow)); }
+.rig .blades { transform-box: fill-box; transform-origin: center; animation: spin linear infinite; }
+.rig .blades path { fill: #fff; fill-opacity: 0.3; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.t-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.t-name { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink2); }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--c, var(--ink2)); white-space: nowrap; }
+.perf { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 26px; align-items: center; flex: none; }
+.fps { display: flex; align-items: baseline; gap: 6px; }
+.fps b { font-size: 66px; line-height: 0.9; letter-spacing: -0.03em; color: var(--lvn); }
+.fps span { color: var(--ink2); font-size: 17px; }
+.reads { display: grid; grid-template-columns: repeat(3, auto); gap: 7px 22px; margin: 0; }
+.reads dt { font-size: 11px; color: var(--ink2); white-space: nowrap; }
+.reads dd { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.15; color: var(--lvn); }
+.reads .set dt, .reads .set dd { color: var(--acc); }
+.by { border-left: 1px solid var(--edge); padding-left: 20px; min-width: 0; }
+.by span { font-size: 11px; color: var(--ink2); }
+.by b { display: block; font-size: 22px; color: var(--lvn); }
+.by p { margin: 2px 0 0; font-size: 11px; color: var(--ink2); }
+.ses { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 9px; align-items: start; padding: 4px 0; }
+.ses[data-state="working"] { --sc: var(--acc); }
+.ses[data-state="needs"] { --sc: var(--warn); }
+.ses[data-state="done"] { --sc: var(--ok); }
+.ses[data-state="failed"] { --sc: var(--bad); }
+.ses-ic .ic { width: 18px; height: 18px; color: var(--sc); margin-top: 1px; }
+.ses-ic .spin { animation: spin 1.4s linear infinite; }
+.ses strong { font-size: 14px; }
+.ses p { margin: 1px 0 0; display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; }
+.ses p .ic { width: 12px; height: 12px; }
+.ses p.prev { color: var(--ink3); }
+.ses[data-state="needs"] p:not(.prev), .ses[data-state="failed"] p:not(.prev) { color: var(--ink); }
+.ses .chip { --c: var(--sc); margin-top: 2px; }
+.use { margin-top: 8px; }
+.use-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; }
+.use-h b { font-size: 17px; color: var(--lvn); }
+.pace { position: relative; height: 6px; border-radius: 3px; background: var(--track); margin-top: 5px; }
+.pace i { display: block; height: 100%; border-radius: 3px; background: var(--fill); }
+.pace u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--acc); }
+.use p { margin: 5px 0 0; font-size: 10.5px; color: var(--ink3); }
+.use[data-level="warn"] p, .use[data-level="bad"] p { color: var(--lv); }
+.dc { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 4px 0; color: var(--ink2); font-size: 13.5px; }
+.av { width: 24px; height: 24px; border-radius: 50%; background: var(--track); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--ink2); }
+.dc.sp { color: var(--ink); font-weight: 700; }
+.dc.sp .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ok); color: var(--ink); }
+.dc .st { display: flex; gap: 6px; align-items: center; color: var(--ink3); }
+.dc .st .ic { width: 14px; height: 14px; }
+.badge { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; font-weight: 700; padding: 2px 8px; background: var(--ink); color: #000; border-radius: 99px; }
+.badge .ic { width: 12px; height: 12px; stroke-width: 2.4; }
+
+/* ================= D. Race dash: a motorsport steering-wheel display ================= */
+.dir-d { --bg: #000; --edge: #33373c; --ink: #fff; --ink2: #9aa3ab; --ink3: #687078; --track: #1d2023; --mark: #fff; --lim: #b56bff; --acc: #b56bff; }
+.dir-d .s-bar { padding: 0 10px; gap: 12px; }
+.dir-d .tab { border: 1.5px solid var(--edge); border-radius: 5px; padding: 4px 12px; }
+.dir-d .tab.on { background: var(--ink); color: #000; border-color: var(--ink); }
+.dir-d .auto { border-radius: 5px; }
+.dir-d .s-main { gap: 6px; padding: 0 8px 8px; }
+.dir-d .s-left, .dir-d .s-side { gap: 6px; }
+.dir-d .ban { border-radius: 5px; }
+.cond { font-stretch: 75%; }
+.cell { border: 1.5px solid var(--edge); border-radius: 5px; padding: 7px 12px 9px; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.cell .lb { font-size: 11.5px; color: var(--ink2); }
+.cell .lb em { font-style: normal; color: var(--ink3); margin-left: 4px; }
+.cell .lb .st { color: var(--lvn); font-weight: 700; }
+.cell[data-level="warn"] { border-color: var(--warn); }
+.cell[data-level="bad"] { border-color: var(--bad); }
+.cell.flag[data-level="bad"] { background: var(--badfill); border-color: var(--badfill); --lvn: #fff; --ink2: #ffffffd0; --ink3: #ffffffa0; --fill: #fff; --rec: #fff; }
+.drow { display: grid; gap: 6px; flex: none; }
+.rev { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 10px; align-items: center; height: 34px; flex: none; }
+.rev span { font-size: 12px; color: var(--ink2); white-space: nowrap; }
+.rev span b { color: var(--ink); font-size: 16px; }
+.leds { display: flex; gap: 4px; }
+.leds.r { flex-direction: row-reverse; }
+.leds i { flex: 1; height: 13px; border-radius: 3px; background: var(--track); }
+.leds i.on { background: var(--ok); box-shadow: 0 0 9px color-mix(in srgb, var(--ok) 70%, transparent); }
+.leds i.on.p { background: var(--lim); box-shadow: 0 0 9px color-mix(in srgb, var(--lim) 80%, transparent); }
+.temps { grid-template-columns: 1fr 1fr; flex: 1; min-height: 0; }
+.temps .cell { container-type: size; }
+.tm { display: flex; align-items: flex-end; gap: 6px; flex: 1; min-height: 0; }
+.tm > b { font-size: clamp(96px, 70cqh, 168px); line-height: 0.8; letter-spacing: -0.02em; color: var(--lvn); }
+.tm > span { font-size: 26px; color: var(--ink2); padding-bottom: 4px; }
+.tm dl { margin: 0 0 2px auto; display: grid; gap: 6px; text-align: right; }
+.tm dt { font-size: 11px; color: var(--ink2); }
+.tm dd { margin: 0; font-size: 26px; font-weight: 700; line-height: 1; }
+.rec { color: var(--rec, var(--lim)); }
+.segs { display: flex; gap: 2px; height: 11px; margin-top: 9px; flex: none; }
+.segs i { flex: 1; border-radius: 1px; background: var(--track); }
+.segs i.z-ok { background: color-mix(in srgb, var(--ok) 22%, #000); }
+.segs i.z-warn { background: color-mix(in srgb, var(--warn) 24%, #000); }
+.segs i.z-bad { background: color-mix(in srgb, var(--bad) 28%, #000); }
+.segs i.z-ok.on { background: var(--ok); }
+.segs i.z-warn.on { background: var(--warn); }
+.segs i.z-bad.on { background: var(--bad); }
+.segs.m i.on { background: var(--fill); }
+.cell.flag[data-level="bad"] .segs i { background: #ffffff38; }
+.cell.flag[data-level="bad"] .segs i.on { background: #fff; }
+.mems { grid-template-columns: 1fr 1fr; }
+.mv { font-size: 13px; color: var(--ink2); }
+.mv b { font-size: 26px; color: var(--lvn); line-height: 1; }
+.frow { grid-template-columns: 1.45fr 1fr 1fr 0.8fr; }
+.big-n { font-size: 92px; font-weight: 700; line-height: 0.82; color: var(--lvn); margin-top: auto; }
+.big-n small { font-size: 0.22em; }
+.mid-n { font-size: 54px; font-weight: 700; line-height: 0.9; color: var(--lvn); margin-top: auto; }
+.pairs { margin: auto 0 0; display: grid; gap: 4px; }
+.pairs div { display: flex; justify-content: space-between; align-items: baseline; color: var(--ink2); }
+.pairs b { font-size: 26px; line-height: 1; color: var(--lvn); }
+.brow { grid-template-columns: repeat(4, 1fr); }
+.sm-n { font-size: 30px; font-weight: 700; line-height: 1; color: var(--lvn); margin-top: auto; }
+.sub { font-size: 11px; color: var(--ink2); white-space: nowrap; margin-top: 3px; }
+.dir-d .s-side .cell:last-child { flex: 1; }
+.tw { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--track); }
+.tw:first-of-type { margin-top: 5px; }
+.tag { font-weight: 700; font-size: 12px; text-align: center; padding: 6px 0; border-radius: 3px; color: #000; background: var(--sc); height: 28px; }
+.tw[data-state="working"] { --sc: var(--ok); }
+.tw[data-state="needs"] { --sc: var(--warn); }
+.tw[data-state="failed"] { --sc: var(--bad); }
+.tw[data-state="done"] .tag { background: conic-gradient(#fff 25%, #111 0 50%, #fff 0 75%, #111 0) 0 0 / 14px 14px; }
+.tw strong { font-size: 17px; line-height: 1.1; display: block; }
+.tw p { margin: 1px 0 0; font-size: 11.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tw[data-state="needs"] p, .tw[data-state="failed"] p { color: var(--ink); }
+.tw time { font-size: 17px; font-weight: 700; }
+.fuel { margin-top: 7px; }
+.fuel .split b { font-size: 22px; color: var(--lvn); line-height: 1; }
+.fuel .segs { position: relative; margin-top: 5px; height: 12px; }
+.fuel .segs u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--lim); }
+.fuel p { margin: 4px 0 0; font-size: 10.5px; color: var(--ink3); }
+.fuel[data-level="warn"] p, .fuel[data-level="bad"] p { color: var(--lvn); }
+.vo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 5px 0; border-top: 1px solid var(--track); font-size: 16px; color: var(--ink2); }
+.vo:first-of-type { margin-top: 5px; }
+.vo.sp { color: var(--ink); font-weight: 700; }
+.wave { display: flex; align-items: center; gap: 2px; height: 18px; }
+.wave i { width: 3px; border-radius: 1px; background: var(--ok); }
+.vo .ic { color: var(--ink3); }
+.tag.w { background: var(--ink); padding: 3px 9px; height: auto; display: inline-flex; gap: 5px; align-items: center; }
+.tag.w .ic { width: 12px; height: 12px; color: #000; stroke-width: 2.4; }
+
+@media (prefers-reduced-motion: reduce) { .ses-ic .spin, .rig .blades { animation: none; } }
+</style>
+</head>
+<body data-view="both">
+<div class="page">
+  <h1>Two original concepts</h1>
+  <p class="lede">Same information as before, but each concept starts from an idea instead of from tiles. Switch the situation to see how each one behaves when things go wrong.</p>
+
+  <div class="controls">
+    <div class="ctl">View <div class="seg" data-key="view"><button data-v="both">Side by side</button><button data-v="c">C. Cutaway</button><button data-v="d">D. Race dash</button></div></div>
+    <div class="ctl">Situation <div class="seg" data-key="sc"><button data-v="fine">All fine</button><button data-v="watch">Needs watching</button><button data-v="bad">Bad</button></div></div>
+  </div>
+
+  <div class="pair">
+    <div class="col-c">
+      <p class="cap"><b>C. Cutaway.</b> The panel is a heat picture of your actual PC.</p>
+      <div class="frame" data-w="1000" style="aspect-ratio:1000/625" id="scrC"></div>
+      <ul class="notes">
+        <li><b>Parts are drawn where they sit</b>, and each one is coloured by its temperature, like a thermal camera: deep blue when cool, violet when working, orange and glowing when hot.</li>
+        <li><b>The 16 squares are the CPU cores</b>, each with its own heat. The memory sticks fill up as memory is used. The small chips on the graphics card light up as video memory fills.</li>
+        <li><b>The three fans really turn</b>, faster as the fan speed rises.</li>
+      </ul>
+    </div>
+    <div class="col-d">
+      <p class="cap"><b>D. Race dash.</b> Built like the display on a racing steering wheel, made to be read at a glance.</p>
+      <div class="frame" data-w="1000" style="aspect-ratio:1000/625" id="scrD"></div>
+      <ul class="notes">
+        <li><b>The lights along the top</b> fill from the left with CPU load and from the right with GPU load. Whichever side reaches purple is what is holding your frame rate back.</li>
+        <li><b>A whole cell turns red</b> when its value is bad, the way a race dash shows a flag. Purple marks a limit or a session record.</li>
+        <li><b>Claude sessions are a timing tower</b> (run, wait, a chequered flag for finished). Claude usage is a fuel gauge that drains. Discord is the radio, with a waveform on whoever is talking.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const I = {
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  stop: '<path d="M8 2.5h8l5.5 5.5v8L16 21.5H8L2.5 16V8Z"/><path d="M12 7.5v6M12 16.5v.2"/>',
+  check: '<path d="M4 12.5l5 5L20 6.5"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', spin: '<path d="M12 3a9 9 0 1 0 9 9"/>',
+  edit: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z"/><path d="M14.5 6.5l3 3"/>',
+  read: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  run: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>',
+  spark: '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
+  gauge: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/>',
+  headset: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4" height="6" rx="1.5"/><rect x="17.5" y="13" width="4" height="6" rx="1.5"/><path d="M19.5 19c0 1.7-1.5 2.5-3.5 2.5h-2"/>',
+  micOff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 3l16 18"/>',
+};
+const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+
+/* ---------- three situations ---------- */
+const BASE = {
+  cpu: { t: 65, load: 29, peak: 83, lv: '', busiest: 82 }, ram: { v: 23.5, lv: '' },
+  gpu: { t: 69, load: 98, peak: 74, lv: '' }, vram: { v: 11.2, lv: '' }, gx: { w: 288, fan: 48 },
+  fps: { now: 234, nowLv: '', low1: 222, low01: 140, lowLv: '', avg: 231, st: 1, stLv: '', by: 'GPU', byLv: '', why: 'GPU is flat out at 98%. Lower graphics settings for more frames.' },
+  ping: { v: 18, lv: '', sub: 'Jitter 2 ms, no loss' }, net: { down: 2.3, up: 0.5 },
+  sessions: [
+    { name: 'Arpoza', state: 'working', word: 'working', tag: 'RUN', tool: 'edit', step: 'prototype/index.html', ptool: 'read', prev: 'references/palette.md', time: '12:03' },
+    { name: 'relay-api', state: 'working', word: 'working', tag: 'RUN', tool: 'run', step: 'npm test', ptool: 'edit', prev: 'src/routes/session.ts', time: '31:02' },
+    { name: 'portfolio-site', state: 'done', word: 'done', tag: '', tool: 'check', step: 'Finished: add dark mode toggle', time: '12 min' },
+  ],
+  u5: { v: 54, lv: '', note: 'Resets in 1 h 48 min. On pace for 84%.', fuel: 'Enough to reach the reset in 1 h 48 min.' },
+  dc: [{ n: 'You' }, { n: 'Nassim', sp: true }, { n: 'kiro', mute: true }, { n: 'Lena' }],
+  banner: null,
+};
+const mix = over => { const d = structuredClone(BASE); for (const k in over) d[k] = Array.isArray(over[k]) ? over[k] : over[k] && typeof over[k] === 'object' ? { ...d[k], ...over[k] } : over[k]; return d; };
+const SC = {
+  fine: mix({}),
+  watch: mix({
+    gpu: { t: 83, peak: 84, lv: 'warn' }, vram: { v: 14.6, lv: 'warn' }, gx: { w: 301, fan: 82 },
+    fps: { now: 221, low1: 96, low01: 71, lowLv: 'warn', st: 7, stLv: 'warn' },
+    sessions: [BASE.sessions[0], { name: 'relay-api', state: 'needs', word: 'needs you', tag: 'WAIT', tool: 'bell', step: 'Asks to run npm install sharp', ptool: 'run', prev: 'npm test', time: '0:42' }, BASE.sessions[2]],
+    u5: { v: 78, lv: 'warn', note: 'Ahead of pace: lasts 54 min, the reset is in 1 h 48 min.', fuel: 'Runs dry in 54 min. The reset is in 1 h 48 min.' },
+    dc: [{ n: 'You', mute: true }, { n: 'Nassim', sp: true }, { n: 'kiro', mute: true }, { n: 'Lena', sp: true }],
+    banner: { lv: 'warn', icon: 'bell', title: 'Claude needs you', detail: 'relay-api asks to run npm install sharp', since: '0:42', unit: 'waiting' },
+  }),
+  bad: mix({
+    cpu: { t: 71, load: 44, peak: 83, lv: '', busiest: 97 },
+    gpu: { t: 89, load: 99, peak: 91, lv: 'bad' }, vram: { v: 15.6, lv: 'bad' }, gx: { w: 241, fan: 100 },
+    fps: { now: 148, nowLv: 'warn', low1: 49, low01: 41, lowLv: 'bad', st: 17, stLv: 'bad', by: 'Heat', byLv: 'bad', why: 'GPU is slowing itself down at 89 °C.' },
+    ping: { v: 134, lv: 'bad', sub: 'Jitter 31 ms, 2% loss' },
+    sessions: [BASE.sessions[0], { name: 'relay-api', state: 'failed', word: 'failed', tag: 'FAIL', tool: 'x', step: 'Tests failed: 3 of 340', ptool: 'run', prev: 'npm test', time: '31:40' }, BASE.sessions[2]],
+    u5: { v: 96, lv: 'bad', note: 'Runs out in 6 min, 1 h 42 min before the reset.', fuel: 'Runs dry in 6 min, 1 h 42 min before the reset.' },
+    banner: { lv: 'bad', icon: 'stop', title: 'GPU at 89 °C', detail: 'Fans at full speed and the frame rate is dropping. Check airflow.', since: '0:05', unit: '' },
+  }),
+};
+const LIM = { cpu: [85, 93], gpu: [80, 87] }, CAP = { ram: 64, vram: 16 };
+const WORD = { '': '', warn: 'Warm', bad: 'Hot' }, FULL = { '': '', warn: 'Filling up', bad: 'Full' };
+
+const barHTML = () => `<header class="s-bar">
+  <nav><span class="tab on">Game</span><span class="tab">Code</span><span class="tab">Idle</span></nav>
+  <span class="auto">Auto</span><span class="ctx">Cyberpunk 2077 is in front, playing for 1 h 12 min</span>
+  <span class="clk">21:47</span><span class="dt">Mon 30 Nov</span></header>`;
+const banHTML = b => b ? `<div class="ban" data-level="${b.lv}">${ic(b.icon)}<div><h3>${b.title}</h3><p>${b.detail}</p></div><div class="when"><b>${b.since}</b><span>${b.unit}</span></div></div>` : '';
+
+/* ================= C. Cutaway ================= */
+/* thermal palette: deep blue, indigo, violet, magenta, red-orange, orange, pale yellow */
+const STOPS = [[0, [16, 26, 58]], [0.25, [42, 42, 122]], [0.45, [91, 42, 140]], [0.6, [154, 47, 134]], [0.75, [216, 72, 63]], [0.88, [245, 138, 31]], [1, [255, 226, 122]]];
+function heatP(p) {
+  p = clamp(p, 0, 1);
+  for (let i = 1; i < STOPS.length; i++) if (p <= STOPS[i][0]) {
+    const [p0, c0] = STOPS[i - 1], [p1, c1] = STOPS[i], k = (p - p0) / (p1 - p0);
+    return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(',')})`;
+  }
+}
+/* a part's place on the palette depends on its own limits: "needs watching" always starts at magenta */
+const heat = (t, [w, b]) => heatP(t <= w ? (t - 30) / (w - 30) * 0.6 : t <= b ? 0.6 + (t - w) / (b - w) * 0.25 : 0.85 + (t - b) / (100 - b) * 0.15);
+const CORE_OFF = [-6, -2, 1, -4, 0, 5, 2, -3, -1, 3, 4, -2, -7, -3, 0, -5];
+let uid = 0;
+function rigSVG(d) {
+  const c = d.cpu, g = d.gpu, id = 'g' + (++uid);
+  const cores = CORE_OFF.map((o, i) => { const x = 55 + (i % 4) * 33.3, y = 53 + Math.floor(i / 4) * 33.3, t = c.t + o + (i === 5 && c.busiest > 90 ? 5 : 0);
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="30" height="30" rx="3" fill="${heat(t, LIM.cpu)}"${i === 5 ? ' stroke="#fff" stroke-opacity=".7"' : ''}/>`; }).join('');
+  const ramFrac = d.ram.v / CAP.ram, ramH = 164 * ramFrac;
+  const sticks = [0, 1, 2, 3].map(i => { const x = 424 + i * 26; return `<rect x="${x}" y="34" width="18" height="168" rx="3" class="ln"/><rect x="${x + 2}" y="${(200 - ramH).toFixed(1)}" width="14" height="${ramH.toFixed(1)}" rx="2" fill="var(--fill)" fill-opacity=".9"/>`; }).join('');
+  const lit = d.vram.v / CAP.vram * 8;
+  const chips = Array.from({ length: 8 }, (_, i) => `<rect x="${148 + i * 29}" y="277" width="24" height="10" rx="2" class="ln"/><rect x="${148 + i * 29}" y="277" width="24" height="10" rx="2" fill="var(--fill)" fill-opacity="${clamp(lit - i, 0, 1).toFixed(2)}"/>`).join('');
+  const blade = Array.from({ length: 7 }, (_, i) => `<path transform="rotate(${(i * 360 / 7).toFixed(1)})" d="M0,-9 C12,-20 22,-34 10,-45 C0,-40 -8,-24 0,-9Z"/>`).join('');
+  const dur = d.gx.fan ? clamp(2.3 - d.gx.fan / 100 * 1.9, 0.35, 3) : 0;
+  const fans = [106, 256, 406].map(x => `<g transform="translate(${x} 352)"><circle r="50" fill="#05070b" fill-opacity=".6" stroke="#fff" stroke-opacity=".16"/>
+    <g class="blades" style="animation-duration:${dur}s;${dur ? '' : 'animation:none'}"><circle r="46" fill="none"/>${blade}</g><circle r="9" fill="#0b0f15" stroke="#fff" stroke-opacity=".3"/></g>`).join('');
+  const gHot = heat(g.t + 6, LIM.gpu), gEdge = heat(g.t - 10, LIM.gpu);
+  return `<svg viewBox="0 0 664 440" role="img" aria-label="Diagram of the PC, each part coloured by its temperature">
+  <defs><radialGradient id="${id}" cx="50%" cy="55%" r="70%"><stop offset="0" stop-color="${gHot}"/><stop offset="1" stop-color="${gEdge}"/></radialGradient>
+    <linearGradient id="${id}s"><stop offset="0" stop-color="${heatP(0)}"/><stop offset=".25" stop-color="${heatP(.25)}"/><stop offset=".45" stop-color="${heatP(.45)}"/><stop offset=".6" stop-color="${heatP(.6)}"/><stop offset=".75" stop-color="${heatP(.75)}"/><stop offset=".88" stop-color="${heatP(.88)}"/><stop offset="1" stop-color="${heatP(1)}"/></linearGradient></defs>
+  <rect x="6" y="6" width="652" height="428" rx="12" class="ln2"/>
+  <circle cx="20" cy="20" r="3.5" class="ln2"/><circle cx="644" cy="20" r="3.5" class="ln2"/><circle cx="20" cy="420" r="3.5" class="ln2"/><circle cx="644" cy="420" r="3.5" class="ln2"/>
+
+  <!-- CPU: 16 cores, each with its own heat -->
+  <g data-level="${c.lv}">
+    <rect x="36" y="34" width="168" height="168" rx="8" class="ln"/>
+    <g ${c.lv ? `class="hot" style="--glow:${heat(c.t, LIM.cpu)}"` : ''}>${cores}</g>
+    <path d="M204 80h14" class="ln"/>
+    <text x="226" y="54" class="h1">CPU<tspan class="m" dx="8">Ryzen 9 9950X3D</tspan></text>
+    <text x="400" y="54" text-anchor="end" class="st">${WORD[c.lv]}</text>
+    <text x="224" y="124" class="big">${c.t}<tspan class="u" dx="5">°C</tspan></text>
+    <text x="226" y="152" class="l">Load <tspan class="v">${c.load}%</tspan><tspan dx="16">Peak </tspan><tspan class="v">${c.peak} °C</tspan></text>
+    <text x="226" y="174" class="l">Busiest core <tspan class="v">${c.busiest}%</tspan></text>
+  </g>
+
+  <!-- memory: the sticks fill up -->
+  <g data-level="${d.ram.lv}">
+    ${sticks}
+    <text x="538" y="54" class="h1">Memory</text>
+    <text x="537" y="104" class="mid">${d.ram.v.toFixed(1)}</text>
+    <text x="538" y="124" class="l">of 64 GB</text>
+    <text x="538" y="146" class="st">${FULL[d.ram.lv]}</text>
+  </g>
+
+  <!-- disk -->
+  <rect x="36" y="236" width="168" height="16" rx="3" class="ln"/><rect x="38" y="238" width="${(164 * 0.83).toFixed(0)}" height="12" rx="2" fill="#c9d4e0" fill-opacity=".28"/>
+  <text x="226" y="249" class="l">Disk C: <tspan class="v">312 GB</tspan> free</text>
+  <rect x="440" y="242" width="150" height="6" rx="3" fill="url(#${id}s)"/><text x="434" y="249" text-anchor="end" class="m">cool</text><text x="596" y="249" class="m">hot</text>
+
+  <!-- graphics card: body coloured by heat, fans turn with fan speed, chips light with video memory -->
+  <g data-level="${g.lv}">
+    <path d="M28 262v164" class="ln" stroke-width="3"/>
+    <rect x="36" y="268" width="440" height="148" rx="10" fill="url(#${id})" ${g.lv ? `class="hot" style="--glow:${gHot}"` : ''}/>
+    <rect x="36" y="268" width="440" height="148" rx="10" class="ln" stroke-opacity=".5"/>
+    <text x="50" y="286" class="m" fill-opacity=".9">VRAM</text>
+    <g data-level="${d.vram.lv}">${chips}</g>
+    ${fans}
+    <rect x="70" y="418" width="150" height="6" rx="2" class="ln2"/>
+    <text x="496" y="292" class="h1">GPU<tspan class="m" dx="8">RTX 5080</tspan></text>
+    <text x="652" y="292" text-anchor="end" class="st">${WORD[g.lv]}</text>
+    <text x="494" y="360" class="big">${g.t}<tspan class="u" dx="5">°C</tspan></text>
+    <text x="496" y="384" class="l">Load <tspan class="v">${g.load}%</tspan><tspan dx="12">Peak </tspan><tspan class="v">${g.peak} °C</tspan></text>
+    <text x="496" y="403" class="l">Video memory <tspan class="v" ${d.vram.lv ? `fill="var(--${d.vram.lv})"` : ''}>${d.vram.v.toFixed(1)}</tspan> of 16 GB</text>
+    <text x="496" y="422" class="l">Power <tspan class="v">${d.gx.w} W</tspan><tspan dx="12">Fan </tspan><tspan class="v">${d.gx.fan}%</tspan></text>
+  </g>
+  </svg>`;
+}
+function sideC(d) {
+  return `<div class="t"><div class="t-h"><span class="t-name">${ic('spark')}Claude Code</span></div>
+      ${d.sessions.map(s => `<div class="ses" data-state="${s.state}">
+        <span class="ses-ic">${ic({ working: 'spin', needs: 'bell', done: 'check', failed: 'x' }[s.state], s.state === 'working' ? 'spin' : '')}</span>
+        <div><strong>${s.name}</strong><p>${ic(s.tool)}${s.step}</p>${s.prev ? `<p class="prev">${ic(s.ptool)}${s.prev}</p>` : ''}</div>
+        <span class="chip">${s.word}</span></div>`).join('')}
+    </div>
+    <div class="t"><div class="t-h"><span class="t-name">${ic('gauge')}Claude usage</span></div>
+      <div class="use" data-level="${d.u5.lv}"><div class="use-h"><span>5-hour limit</span><b>${d.u5.v}%</b></div><div class="pace"><i style="width:${d.u5.v}%"></i><u style="left:64%"></u></div><p>${d.u5.note}</p></div>
+      <div class="use" data-level=""><div class="use-h"><span>Weekly limit</span><b>31%</b></div><div class="pace"><i style="width:31%"></i><u style="left:52%"></u></div><p>Resets Thursday 09:00. On pace for 60%.</p></div>
+    </div>
+    <div class="t"><div class="t-h"><span class="t-name">${ic('headset')}Discord voice</span><span class="t-name">Late Shift</span></div>
+      ${d.dc.map((m, i) => `<div class="dc ${m.sp && !m.mute ? 'sp' : ''}"><span class="av">${m.n[0].toUpperCase()}</span><span>${m.n}</span>
+        <span class="st">${m.mute ? (i === 0 ? `<span class="badge">${ic('micOff')}You are muted</span>` : ic('micOff')) : ''}</span></div>`).join('')}
+    </div>`;
+}
+function screenC(d) {
+  const f = d.fps;
+  return `${barHTML()}<div class="s-main"><div class="s-left">
+    ${banHTML(d.banner)}
+    <div class="rig">${rigSVG(d)}</div>
+    <div class="t perf">
+      <div class="fps" data-level="${f.nowLv}"><b>${f.now}</b><span>fps</span></div>
+      <dl class="reads">
+        <div data-level="${f.lowLv}"><dt>1% low</dt><dd>${f.low1}</dd></div>
+        <div data-level="${f.lowLv}"><dt>0.1% low</dt><dd>${f.low01}</dd></div>
+        <div><dt>Session average</dt><dd>${f.avg}</dd></div>
+        <div data-level="${d.ping.lv}"><dt>Ping</dt><dd>${d.ping.v}<small>ms</small></dd></div>
+        <div data-level="${f.stLv}"><dt>Stutters, last 60 s</dt><dd>${f.st}</dd></div>
+        <div class="set"><dt>Your cap</dt><dd>279</dd></div>
+      </dl>
+      <div class="by" data-level="${f.byLv}"><span>Held back by</span><b>${f.by}</b><p>${f.why}</p></div>
+    </div>
+  </div><div class="s-side">${sideC(d)}</div></div>`;
+}
+
+/* ================= D. Race dash ================= */
+const leds = pct => { const n = Math.round(pct / 100 * 12); return Array.from({ length: 12 }, (_, i) => `<i class="${i < n ? (i >= 10 ? 'on p' : 'on') : ''}"></i>`).join(''); };
+const tsegs = (t, [w, b]) => Array.from({ length: 30 }, (_, j) => { const T = 30 + (j + 0.5) / 30 * 70; return `<i class="${T >= b ? 'z-bad' : T >= w ? 'z-warn' : 'z-ok'}${T <= t ? ' on' : ''}"></i>`; }).join('');
+const msegs = (frac, n) => Array.from({ length: n }, (_, j) => `<i class="${(j + 0.5) / n <= frac ? 'on' : ''}"></i>`).join('');
+function tempCell(kind, d) {
+  const v = d[kind], name = kind === 'cpu' ? ['CPU', 'Ryzen 9 9950X3D'] : ['GPU', 'RTX 5080'];
+  return `<div class="cell flag" data-level="${v.lv}">
+    <div class="lb split"><span>${name[0]}<em>${name[1]}</em></span><span class="st">${WORD[v.lv]}</span></div>
+    <div class="tm"><b class="cond">${v.t}</b><span>°C</span>
+      <dl><div><dt>Load</dt><dd>${v.load}%</dd></div><div><dt>Peak</dt><dd class="rec">${v.peak}°</dd></div></dl></div>
+    <div class="segs">${tsegs(v.t, LIM[kind])}</div></div>`;
+}
+function memCell(key, name, d) {
+  const m = d[key];
+  return `<div class="cell flag" data-level="${m.lv}">
+    <div class="split"><span class="lb">${name} <span class="st">${FULL[m.lv]}</span></span><span class="mv"><b>${m.v.toFixed(1)}</b> / ${CAP[key]} GB</span></div>
+    <div class="segs m">${msegs(m.v / CAP[key], 32)}</div></div>`;
+}
+function screenD(d) {
+  const f = d.fps, b = d.banner, delta = f.now - f.avg, dLv = delta > -15 ? '' : delta > -50 ? 'warn' : 'bad';
+  const left = 100 - d.u5.v, bars = [7, 13, 17, 10, 15];
+  return `${barHTML()}<div class="s-main"><div class="s-left">
+    ${banHTML(b)}
+    <div class="rev"><span>CPU <b>${d.cpu.busiest}%</b></span><div class="leds">${leds(d.cpu.busiest)}</div><div class="leds r">${leds(d.gpu.load)}</div><span><b>${d.gpu.load}%</b> GPU</span></div>
+    <div class="drow temps">${tempCell('cpu', d)}${tempCell('gpu', d)}</div>
+    <div class="drow mems">${memCell('ram', 'Memory', d)}${memCell('vram', 'Video memory', d)}</div>
+    <div class="drow frow">
+      <div class="cell" data-level="${f.nowLv}"><div class="lb split"><span>Frame rate</span><span>cap <b style="color:var(--lim)">279</b></span></div><div class="big-n cond">${f.now}<small>fps</small></div></div>
+      <div class="cell" data-level="${dLv}"><div class="lb">Against your average</div><div class="mid-n cond" ${dLv ? '' : 'style="color:var(--ok)"'}>${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta)}</div><div class="sub">Session average ${f.avg}</div></div>
+      <div class="cell" data-level="${f.lowLv}"><div class="lb">Lows</div><div class="pairs"><div><span>1%</span><b>${f.low1}</b></div><div><span>0.1%</span><b>${f.low01}</b></div></div></div>
+      <div class="cell" data-level="${f.stLv}"><div class="lb">Stutters, 60 s</div><div class="mid-n cond">${f.st}</div></div>
+    </div>
+    ${b ? '' : `<div class="drow brow">
+      <div class="cell flag" data-level="${d.ping.lv}"><div class="lb">Ping</div><div class="sm-n">${d.ping.v}<small>ms</small></div><div class="sub">${d.ping.sub}</div></div>
+      <div class="cell"><div class="lb">Network</div><div class="sm-n">${d.net.down}<small>Mb/s down</small></div><div class="sub">${d.net.up} Mb/s up</div></div>
+      <div class="cell" data-level=""><div class="lb">Disk C:</div><div class="sm-n">312<small>GB free</small></div><div class="segs m" style="margin-top:6px;height:7px">${msegs(0.83, 24)}</div></div>
+      <div class="cell" data-level="${f.byLv}"><div class="lb">Held back by</div><div class="sm-n">${f.by}</div><div class="sub">${f.by === 'Heat' ? 'GPU is slowing itself down' : 'GPU is flat out'}</div></div>
+    </div>`}
+  </div><div class="s-side">
+    <div class="cell"><div class="lb">Claude Code</div>
+      ${d.sessions.map(s => `<div class="tw" data-state="${s.state}"><span class="tag">${s.tag}</span><div><strong class="cond">${s.name}</strong><p>${s.step}</p></div><time class="cond">${s.time}</time></div>`).join('')}
+    </div>
+    <div class="cell"><div class="lb">Claude usage left</div>
+      <div class="fuel" data-level="${d.u5.lv}"><div class="split"><span>5-hour limit</span><b class="cond">${left}%</b></div><div class="segs m">${msegs(left / 100, 25)}<u style="left:36%"></u></div><p>${d.u5.fuel}</p></div>
+      <div class="fuel" data-level=""><div class="split"><span>Weekly limit</span><b class="cond">69%</b></div><div class="segs m">${msegs(0.69, 25)}<u style="left:48%"></u></div><p>Enough to reach Thursday 09:00.</p></div>
+    </div>
+    <div class="cell"><div class="lb split"><span>Discord voice</span><span>Late Shift</span></div>
+      ${d.dc.map((m, i) => `<div class="vo ${m.sp && !m.mute ? 'sp' : ''}"><span>${m.n}</span>${m.mute ? (i === 0 ? `<span class="tag w">${ic('micOff')}Muted</span>` : ic('micOff')) : m.sp ? `<span class="wave">${bars.map(h => `<i style="height:${h}px"></i>`).join('')}</span>` : ''}</div>`).join('')}
+    </div>
+  </div></div>`;
+}
+
+/* ---------- page state ---------- */
+const S = { view: 'both', sc: 'fine' };
+const $ = s => document.querySelector(s);
+function fit() { document.querySelectorAll('.frame').forEach(f => { if (f.firstElementChild) f.firstElementChild.style.transform = `scale(${f.clientWidth / +f.dataset.w})`; }); }
+function render() {
+  document.body.dataset.view = S.view;
+  document.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', S[seg.dataset.key] === b.dataset.v)));
+  $('#scrC').innerHTML = `<div class="skin dir-c">${screenC(SC[S.sc])}</div>`;
+  $('#scrD').innerHTML = `<div class="skin dir-d">${screenD(SC[S.sc])}</div>`;
+  fit();
+}
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S[b.parentElement.dataset.key] = b.dataset.v; render(); });
+addEventListener('resize', fit);
+render();
+</script>
+</body>
+</html>

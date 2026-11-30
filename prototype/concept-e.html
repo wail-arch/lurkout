@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arpoza side panel: concept E, signature shapes</title>
+<style>
+/* ================= the page around the mock-up ================= */
+* { box-sizing: border-box; }
+body { margin: 0; background: #17191c; color: #e8eaec; font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.page { max-width: 1320px; margin: 0 auto; padding: 18px 24px 80px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.lede { color: #a9b0b7; margin: 0 0 12px; max-width: 80ch; }
+.controls { position: sticky; top: 0; z-index: 5; background: #17191c; padding: 10px 0; display: flex; flex-wrap: wrap; gap: 10px 22px; border-bottom: 1px solid #2a2e33; margin-bottom: 18px; }
+.ctl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #a9b0b7; }
+.seg { display: flex; border: 1px solid #3a4047; border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; color: #c9cfd5; background: none; border: 0; padding: 6px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid #3a4047; }
+.seg button[aria-pressed="true"] { background: #e8eaec; color: #111; }
+.seg button:focus-visible { outline: 2px solid #5cc8f0; outline-offset: -2px; }
+.wrap { width: 100%; max-width: calc((100vh - 230px) * 1.6); margin: 0 auto; }
+.frame { position: relative; overflow: hidden; border: 1px solid #33383e; border-radius: 6px; background: #000; aspect-ratio: 1000 / 625; }
+.notes { margin: 16px auto 0; padding-left: 18px; color: #a9b0b7; font-size: 14px; max-width: 86ch; }
+.notes li { margin: 5px 0; }
+.notes b { color: #e8eaec; }
+
+/* ================= E. Signature shapes (drawn at 1000 x 625, then scaled) ================= */
+.skin {
+  --bg: #050607; --tile: #101317; --line: #232a31; --ink: #f4f6f7; --ink2: #a3adb5; --ink3: #6a747d; --track: #262d34; --mark: #f4f6f7;
+  --ok: #2ac24a; --warn: #fab219; --bad: #f0554e; --badfill: #d03b3b; --acc: #5cc8f0;
+  --lv: var(--ok); --lvn: var(--ink); --fill: var(--mark);
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 1000px; height: 625px;
+  background: var(--bg); color: var(--ink); font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums;
+  display: grid; grid-template-rows: 46px minmax(0, 1fr);
+}
+.skin [data-level=""] { --lv: var(--ok); --lvn: var(--ink); --fill: var(--mark); }
+.skin [data-level="warn"] { --lv: var(--warn); --lvn: var(--warn); --fill: var(--warn); }
+.skin [data-level="bad"] { --lv: var(--bad); --lvn: var(--bad); --fill: var(--bad); }
+.skin small { font-size: 0.55em; font-weight: 400; color: var(--ink2); margin-left: 2px; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.split { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+
+.s-bar { display: flex; align-items: center; gap: 16px; padding: 0 18px; }
+.s-bar nav { display: flex; gap: 4px; align-items: center; }
+.tab { padding: 6px 12px; font-size: 14px; color: var(--ink3); border-radius: 9px; }
+.tab.on { color: var(--ink); font-weight: 700; background: var(--tile); }
+.auto { font-size: 11px; color: var(--acc); border: 1px solid var(--acc); padding: 2px 9px; border-radius: 99px; }
+.ctx { flex: 1; color: var(--ink2); }
+.clk { font-size: 20px; font-weight: 700; }
+.dt { color: var(--ink2); }
+
+.s-main { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 8px; padding: 0 8px 8px; min-height: 0; }
+.s-left, .s-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+.t { background: var(--tile); border-radius: 14px; min-width: 0; min-height: 0; overflow: hidden; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--c, var(--ink2)); white-space: nowrap; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--c, var(--ink2)) 17%, transparent); }
+.chip .ic { width: 12px; height: 12px; stroke-width: 2.4; }
+.chip.lv { --c: var(--lv); }
+
+.ban { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 11px 18px; border-radius: 14px; background: var(--warn); color: #000; flex: none; }
+.ban[data-level="bad"] { background: var(--badfill); color: #fff; }
+.ban .ic { width: 36px; height: 36px; }
+.ban h3 { margin: 0; font-size: 27px; line-height: 1.05; }
+.ban p { margin: 2px 0 0; font-size: 13px; }
+.ban .when { text-align: right; }
+.ban .when b { display: block; font-size: 20px; }
+.ban .when span { font-size: 11px; }
+
+/* hardware: a square die for the CPU, a round fan for the GPU */
+.hw { display: grid; grid-template-columns: 1fr 1fr; flex: 1; }
+.half { padding: 13px 18px 14px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.half + .half { border-left: 1px solid var(--line); }
+.hd { display: flex; align-items: baseline; gap: 10px; }
+.hd h3 { margin: 0; font-size: 34px; line-height: 1; letter-spacing: 0.01em; }
+.hd em { font-style: normal; font-size: 11.5px; color: var(--ink3); flex: 1; }
+.shape { flex: 1; min-height: 0; position: relative; margin: 6px 0 8px; }
+.shape svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.shape text { font-family: inherit; text-anchor: middle; }
+.shape .n { font-size: 68px; font-weight: 700; fill: var(--lvn); letter-spacing: -1.5px; }
+.shape .u { font-size: 15px; fill: var(--ink2); }
+.pin { fill: var(--track); }
+.pin.z-ok { fill: color-mix(in srgb, var(--ok) 20%, #0b0d0f); }
+.pin.z-warn { fill: color-mix(in srgb, var(--warn) 24%, #0b0d0f); }
+.pin.z-bad { fill: color-mix(in srgb, var(--bad) 28%, #0b0d0f); }
+.pin.z-ok.on { fill: var(--ok); }
+.pin.z-warn.on { fill: var(--warn); }
+.pin.z-bad.on { fill: var(--bad); }
+.core { fill: #fff; }
+.core.top { stroke: var(--ink); stroke-width: 2; }
+.heart { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+.housing { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.blades { transform-box: fill-box; transform-origin: center; animation: spin linear infinite; }
+.blades path { fill: #fff; fill-opacity: 0.17; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.cap2 { display: flex; justify-content: center; gap: 18px; color: var(--ink2); font-size: 12px; }
+.cap2 b { color: var(--ink); font-size: 14px; }
+.mm { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); }
+.mm .split { font-size: 12.5px; color: var(--ink2); margin-bottom: 5px; }
+.mm .split b { font-size: 20px; color: var(--lvn); }
+.mm svg { display: block; width: 100%; height: auto; }
+.cellm { fill: var(--track); }
+.cellm.on { fill: var(--fill); }
+.tooth { fill: #39424b; }
+.body-ln { fill: none; stroke: #39424b; stroke-width: 1.5; }
+
+/* frame rate: one track from zero to your cap */
+.perf { display: grid; grid-template-columns: auto minmax(0, 1fr) 140px; gap: 20px; align-items: center; padding: 12px 18px; flex: none; }
+.fps { display: flex; align-items: baseline; gap: 6px; }
+.fps b { font-size: 68px; line-height: 0.9; letter-spacing: -0.03em; color: var(--lvn); }
+.fps span { color: var(--ink2); font-size: 17px; }
+.fpsbox p { margin: 5px 0 0; font-size: 11.5px; color: var(--ink2); }
+.fpsbox p b { color: var(--ink); font-size: 14px; }
+/* three labelled bars on one scale that ends at your cap: now, then your worst frames */
+.bars { position: relative; display: grid; gap: 12px; padding-right: 64px; }
+.br { display: grid; grid-template-columns: 56px 40px minmax(0, 1fr); align-items: center; gap: 8px; height: 24px; color: var(--ink2); font-size: 13px; white-space: nowrap; }
+.br b { font-size: 22px; line-height: 1; color: var(--lvn); text-align: right; }
+.trk { display: flex; align-items: center; height: 100%; background: linear-gradient(var(--track), var(--track)) left center / 100% 4px no-repeat; }
+.trk i { height: 14px; border-radius: 0 4px 4px 0; background: var(--fill); flex: none; min-width: 3px; }
+.capline { position: absolute; right: 63px; top: -8px; bottom: -8px; width: 2px; background: var(--acc); }
+.caplabel { position: absolute; right: 0; top: 2px; width: 56px; color: var(--acc); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.bars .chip { position: absolute; right: 0; bottom: 0; padding: 2px 6px; }
+.by { border-left: 1px solid var(--line); padding-left: 18px; min-width: 0; }
+.by span { font-size: 11px; color: var(--ink2); }
+.by b { display: block; font-size: 22px; color: var(--lvn); line-height: 1.15; }
+.by p { margin: 2px 0 0; font-size: 11px; color: var(--ink2); }
+
+.strip { display: grid; grid-template-columns: 0.8fr 1.2fr 1fr; flex: none; }
+.strip > div { display: flex; align-items: baseline; gap: 8px; padding: 13px 18px; color: var(--ink2); font-size: 12.5px; white-space: nowrap; }
+.strip > div + div { border-left: 1px solid var(--line); }
+.strip .ic { align-self: center; }
+.strip b { font-size: 20px; color: var(--lvn); }
+
+/* side column */
+.s-side .t { padding: 10px 16px; }
+.s-side .t:last-child { flex: 1; }
+.sd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.sd h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.sd h3 .ic { width: 18px; height: 18px; color: var(--ink2); }
+.sd span { font-size: 11px; color: var(--ink3); display: flex; align-items: center; gap: 5px; }
+.sd span u { width: 2px; height: 10px; background: var(--acc); }
+.ses { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 9px; align-items: start; padding: 4px 0; }
+.ses[data-state="working"] { --sc: var(--acc); }
+.ses[data-state="needs"] { --sc: var(--warn); }
+.ses[data-state="done"] { --sc: var(--ok); }
+.ses[data-state="failed"] { --sc: var(--bad); }
+.ses-ic .ic { width: 18px; height: 18px; color: var(--sc); margin-top: 1px; }
+.ses-ic .spin { animation: spin 1.4s linear infinite; }
+.ses strong { font-size: 14.5px; }
+.ses p { margin: 1px 0 0; display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; }
+.ses p .ic { width: 12px; height: 12px; }
+.ses p.prev { color: var(--ink3); }
+.ses[data-state="needs"] p:not(.prev), .ses[data-state="failed"] p:not(.prev) { color: var(--ink); }
+.ses .chip { --c: var(--sc); margin-top: 2px; }
+.use { margin-top: 7px; }
+.use-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; }
+.use-h b { font-size: 18px; color: var(--lvn); }
+.pace { position: relative; height: 7px; border-radius: 4px; background: var(--track); margin-top: 5px; }
+.pace i { display: block; height: 100%; border-radius: 4px; background: var(--fill); }
+.pace u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--acc); }
+.use p { margin: 5px 0 0; font-size: 10.5px; color: var(--ink3); }
+.use[data-level="warn"] p, .use[data-level="bad"] p { color: var(--lv); }
+.dc { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 3px 0; color: var(--ink2); font-size: 14px; }
+.av { width: 26px; height: 26px; border-radius: 50%; background: var(--track); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--ink2); }
+.dc.sp { color: var(--ink); font-weight: 700; }
+.dc.sp .av { box-shadow: 0 0 0 2px var(--tile), 0 0 0 4px var(--ok); color: var(--ink); }
+.dc .st { display: flex; gap: 6px; align-items: center; color: var(--ink3); }
+.dc .st .ic { width: 14px; height: 14px; }
+.badge { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; font-weight: 700; padding: 2px 8px; background: var(--ink); color: #000; border-radius: 99px; }
+.badge .ic { width: 12px; height: 12px; stroke-width: 2.4; }
+
+@media (prefers-reduced-motion: reduce) { .ses-ic .spin, .blades { animation: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Concept E: every part has its own shape</h1>
+  <p class="lede">B's calm layout, with the cutaway's best idea distilled: you recognise a part by its shape before you read anything. The CPU is a square, the GPU is a circle, memory is a stick.</p>
+
+  <div class="controls">
+    <div class="ctl">Situation <div class="seg" data-key="sc"><button data-v="fine">All fine</button><button data-v="watch">Needs watching</button><button data-v="bad">Bad</button></div></div>
+  </div>
+
+  <div class="wrap"><div class="frame" id="scr"></div></div>
+
+  <ul class="notes">
+    <li><b>CPU, the square.</b> It is the chip itself. The 16 blocks around the number are your 16 cores, and each one brightens as that core works. The pins around the edge are the thermometer: they light up one by one as it gets hotter, and the last ones are amber and red.</li>
+    <li><b>GPU, the circle.</b> It is the fan. The blades turn at the real fan speed, and the ring of marks around it is the same thermometer as the CPU's pins.</li>
+    <li><b>Memory, the stick.</b> Each block on the memory stick is 2 GB. Each square of video memory is 1 GB.</li>
+    <li><b>Frame rate, two bars.</b> The big number is your frame rate now. Beside it, 1% low and 0.1% low are bars on a scale that ends at your cap (the blue line). Long bars mean your worst frames are still fast. Short bars mean stutter.</li>
+    <li><b>Names are large</b>, and the number turns amber or red together with its pins, so shape, word and colour all say the same thing.</li>
+  </ul>
+</div>
+
+<script>
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const I = {
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  stop: '<path d="M8 2.5h8l5.5 5.5v8L16 21.5H8L2.5 16V8Z"/><path d="M12 7.5v6M12 16.5v.2"/>',
+  warn: '<path d="M12 3 22 20.5H2Z"/><path d="M12 10v5M12 17.6v.2"/>',
+  check: '<path d="M4 12.5l5 5L20 6.5"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', spin: '<path d="M12 3a9 9 0 1 0 9 9"/>',
+  edit: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z"/><path d="M14.5 6.5l3 3"/>',
+  read: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  run: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>',
+  spark: '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
+  gauge: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/>',
+  headset: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4" height="6" rx="1.5"/><rect x="17.5" y="13" width="4" height="6" rx="1.5"/><path d="M19.5 19c0 1.7-1.5 2.5-3.5 2.5h-2"/>',
+  micOff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 3l16 18"/>',
+  ping: '<path d="M2 12h4l3-8 4 16 3-8h6"/>',
+  net: '<path d="M8 4v15M4 15l4 4 4-4M16 20V5M12 9l4-4 4 4"/>',
+  disk: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+};
+const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+
+/* ---------- three situations ---------- */
+const CORES = [38, 52, 44, 61, 82, 47, 55, 40, 58, 35, 12, 9, 14, 7, 10, 8];
+const BASE = {
+  cpu: { t: 65, load: 29, peak: 83, lv: '', busiest: 82, cores: CORES }, ram: { v: 23.5, lv: '' },
+  gpu: { t: 69, load: 98, peak: 74, lv: '' }, vram: { v: 11.2, lv: '' }, gx: { w: 288, fan: 48 },
+  fps: { now: 234, nowLv: '', low1: 222, low01: 140, lowLv: '', avg: 231, by: 'GPU', byLv: '', why: 'GPU is flat out at 98%. Lower graphics settings for more frames.' },
+  ping: { v: 18, lv: '' }, net: { down: 2.3, up: 0.5 },
+  sessions: [
+    { name: 'Arpoza', state: 'working', word: 'working', tool: 'edit', step: 'prototype/index.html', ptool: 'read', prev: 'references/palette.md' },
+    { name: 'relay-api', state: 'working', word: 'working', tool: 'run', step: 'npm test', ptool: 'edit', prev: 'src/routes/session.ts' },
+    { name: 'portfolio-site', state: 'done', word: 'done', tool: 'check', step: 'Finished: add dark mode toggle' },
+  ],
+  u5: { v: 54, lv: '', note: 'Resets in 1 h 48 min. On pace for 84%.' },
+  dc: [{ n: 'You' }, { n: 'Nassim', sp: true }, { n: 'kiro', mute: true }, { n: 'Lena' }],
+  banner: null,
+};
+const mix = over => { const d = structuredClone(BASE); for (const k in over) d[k] = Array.isArray(over[k]) ? over[k] : over[k] && typeof over[k] === 'object' ? { ...d[k], ...over[k] } : over[k]; return d; };
+const SC = {
+  fine: mix({}),
+  watch: mix({
+    gpu: { t: 83, peak: 84, lv: 'warn' }, vram: { v: 14.6, lv: 'warn' }, gx: { w: 301, fan: 82 },
+    fps: { now: 221, low1: 96, low01: 71, lowLv: 'warn' },
+    sessions: [BASE.sessions[0], { name: 'relay-api', state: 'needs', word: 'needs you', tool: 'bell', step: 'Asks to run npm install sharp', ptool: 'run', prev: 'npm test' }, BASE.sessions[2]],
+    u5: { v: 78, lv: 'warn', note: 'Ahead of pace: lasts 54 min, the reset is in 1 h 48 min.' },
+    dc: [{ n: 'You', mute: true }, { n: 'Nassim', sp: true }, { n: 'kiro', mute: true }, { n: 'Lena', sp: true }],
+    banner: { lv: 'warn', icon: 'bell', title: 'Claude needs you', detail: 'relay-api asks to run npm install sharp', since: '0:42', unit: 'waiting' },
+  }),
+  bad: mix({
+    cpu: { t: 71, load: 44, peak: 83, lv: '', busiest: 97, cores: [52, 66, 58, 71, 97, 60, 68, 55, 70, 49, 31, 22, 28, 19, 25, 21] },
+    gpu: { t: 89, load: 99, peak: 91, lv: 'bad' }, vram: { v: 15.6, lv: 'bad' }, gx: { w: 241, fan: 100 },
+    fps: { now: 148, nowLv: 'warn', low1: 49, low01: 41, lowLv: 'bad', by: 'Heat', byLv: 'bad', why: 'GPU is slowing itself down at 89 °C.' },
+    ping: { v: 134, lv: 'bad' },
+    sessions: [BASE.sessions[0], { name: 'relay-api', state: 'failed', word: 'failed', tool: 'x', step: 'Tests failed: 3 of 340', ptool: 'run', prev: 'npm test' }, BASE.sessions[2]],
+    u5: { v: 96, lv: 'bad', note: 'Runs out in 6 min, 1 h 42 min before the reset.' },
+    banner: { lv: 'bad', icon: 'stop', title: 'GPU at 89 °C', detail: 'Fans at full speed and the frame rate is dropping. Check airflow.', since: '0:05', unit: '' },
+  }),
+};
+const LIM = { cpu: [85, 93], gpu: [80, 87] };
+const HOT = { warn: ['warn', 'Warm'], bad: ['stop', 'Hot'] }, FULL = { warn: ['warn', 'Filling up'], bad: ['stop', 'Full'] };
+const chip = (lv, t) => lv ? `<span class="chip lv">${ic(t[lv][0])}${t[lv][1]}</span>` : '';
+
+/* the thermometer: 40 marks from 30 to 100 °C, shared by the CPU's pins and the GPU's ring */
+const N = 40, T0 = 30, T1 = 100;
+const markClass = (k, t, [w, b]) => { const T = T0 + (k + 0.5) / N * (T1 - T0); return `pin ${T >= b ? 'z-bad' : T >= w ? 'z-warn' : 'z-ok'}${T <= t ? ' on' : ''}`; };
+
+/* CPU: a square die. 16 cores around the edge, pins as the thermometer, the temperature in the heart. */
+function dieSVG(c) {
+  const G = 22, P = 19.6;   /* grid origin, pin pitch */
+  let pins = '';
+  for (let k = 0; k < N; k++) {
+    const side = Math.floor(k / 10), j = k % 10, cls = markClass(k, c.t, LIM.cpu);
+    const along = G + j * P + 3.8, back = G + 196 - (j + 1) * P + 3.8;
+    pins += side === 0 ? `<rect class="${cls}" x="5" y="${back.toFixed(1)}" width="11" height="12" rx="2.5"/>`      /* left, going up */
+      : side === 1 ? `<rect class="${cls}" x="${along.toFixed(1)}" y="5" width="12" height="11" rx="2.5"/>`          /* top, left to right */
+      : side === 2 ? `<rect class="${cls}" x="224" y="${along.toFixed(1)}" width="11" height="12" rx="2.5"/>`        /* right, going down */
+      : `<rect class="${cls}" x="${back.toFixed(1)}" y="224" width="12" height="11" rx="2.5"/>`;                      /* bottom, right to left */
+  }
+  const ring = [[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1]];
+  const top = c.cores.indexOf(Math.max(...c.cores));
+  const cores = ring.map(([x, y], i) => `<rect class="core${i === top ? ' top' : ''}" x="${G + x * 40}" y="${G + y * 40}" width="36" height="36" rx="6" fill-opacity="${(0.07 + c.cores[i] / 100 * 0.88).toFixed(2)}"/>`).join('');
+  return `<svg viewBox="0 0 240 240" role="img" aria-label="CPU at ${c.t} degrees">${pins}${cores}
+    <rect class="heart" x="62" y="62" width="116" height="116" rx="9"/>
+    <text class="n" x="120" y="137">${c.t}</text><text class="u" x="120" y="160">°C</text></svg>`;
+}
+/* GPU: a round fan. Blades turn at the fan speed, the ring is the thermometer, the temperature in the hub. */
+function fanSVG(g, fan) {
+  let ring = '';
+  for (let k = 0; k < N; k++) ring += `<rect class="${markClass(k, g.t, LIM.gpu)}" x="-3.6" y="-115" width="7.2" height="13" rx="2.5" transform="rotate(${(135 + (k + 0.5) / N * 270 + 90).toFixed(2)})"/>`;
+  const blade = Array.from({ length: 7 }, (_, i) => `<path transform="rotate(${(i * 360 / 7).toFixed(1)}) scale(1.92)" d="M0,-9 C12,-20 22,-34 10,-45 C0,-40 -8,-24 0,-9Z"/>`).join('');
+  const dur = fan ? clamp(2.4 - fan / 100 * 2, 0.35, 3) : 0;
+  return `<svg viewBox="0 0 240 240" role="img" aria-label="GPU at ${g.t} degrees"><g transform="translate(120 120)">${ring}
+    <circle class="housing" r="94"/>
+    <g class="blades" style="${dur ? `animation-duration:${dur}s` : 'animation:none'}"><circle r="90" fill="none"/>${blade}</g>
+    <circle class="heart" r="59"/>
+    <text class="n" x="0" y="17">${g.t}</text><text class="u" x="0" y="40">°C</text></g></svg>`;
+}
+/* memory: a stick, one block per 2 GB; video memory: a row of chips, one per GB */
+function stickSVG(gb) {
+  const cells = Array.from({ length: 32 }, (_, i) => `<rect class="cellm${(i + 0.5) * 2 <= gb ? ' on' : ''}" x="${6 + i * 9}" y="6" width="7" height="13" rx="1.5"/>`).join('');
+  const teeth = Array.from({ length: 56 }, (_, i) => (i === 24 || i === 25) ? '' : `<rect class="tooth" x="${5 + i * 5.2}" y="27" width="3" height="5" rx="0.8"/>`).join('');
+  return `<svg viewBox="0 0 300 33" aria-hidden="true"><rect class="body-ln" x="0.75" y="0.75" width="298.5" height="24" rx="4"/>${cells}${teeth}</svg>`;
+}
+function chipsSVG(gb) {
+  const cells = Array.from({ length: 16 }, (_, i) => `<rect class="cellm${i + 0.5 <= gb ? ' on' : ''}" x="${1 + i * 18.7}" y="5" width="15.5" height="15.5" rx="3.5"/><rect class="tooth" x="${4.5 + i * 18.7}" y="24" width="8.5" height="3" rx="1"/>`).join('');
+  return `<svg viewBox="0 0 300 33" aria-hidden="true">${cells}</svg>`;
+}
+
+function screenHTML(d) {
+  const c = d.cpu, g = d.gpu, f = d.fps, b = d.banner, pct = v => (clamp(v / 279, 0, 1) * 100).toFixed(1) + '%';
+  return `<header class="s-bar">
+    <nav><span class="tab on">Game</span><span class="tab">Code</span><span class="tab">Idle</span></nav>
+    <span class="auto">Auto</span><span class="ctx">Cyberpunk 2077 is in front, playing for 1 h 12 min</span>
+    <span class="clk">21:47</span><span class="dt">Mon 30 Nov</span>
+  </header>
+  <div class="s-main">
+    <div class="s-left">
+      ${b ? `<div class="ban" data-level="${b.lv}">${ic(b.icon)}<div><h3>${b.title}</h3><p>${b.detail}</p></div><div class="when"><b>${b.since}</b><span>${b.unit}</span></div></div>` : ''}
+      <div class="t hw">
+        <div class="half" data-level="${c.lv}">
+          <div class="hd"><h3>CPU</h3><em>Ryzen 9 9950X3D</em>${chip(c.lv, HOT)}</div>
+          <div class="shape">${dieSVG(c)}</div>
+          <div class="cap2"><span>Load <b>${c.load}%</b></span><span>Busiest core <b>${c.busiest}%</b></span><span>Peak <b>${c.peak}°</b></span></div>
+          <div class="mm" data-level="${d.ram.lv}"><div class="split"><span>Memory ${chip(d.ram.lv, FULL)}</span><span><b>${d.ram.v.toFixed(1)}</b> of 64 GB</span></div>${stickSVG(d.ram.v)}</div>
+        </div>
+        <div class="half" data-level="${g.lv}">
+          <div class="hd"><h3>GPU</h3><em>RTX 5080</em>${chip(g.lv, HOT)}</div>
+          <div class="shape">${fanSVG(g, d.gx.fan)}</div>
+          <div class="cap2"><span>Load <b>${g.load}%</b></span><span>Fan <b>${d.gx.fan}%</b></span><span>Power <b>${d.gx.w} W</b></span><span>Peak <b>${g.peak}°</b></span></div>
+          <div class="mm" data-level="${d.vram.lv}"><div class="split"><span>Video memory ${chip(d.vram.lv, FULL)}</span><span><b>${d.vram.v.toFixed(1)}</b> of 16 GB</span></div>${chipsSVG(d.vram.v)}</div>
+        </div>
+      </div>
+      <div class="t perf">
+        <div class="fpsbox"><div class="fps" data-level="${f.nowLv}"><b>${f.now}</b><span>fps</span></div><p>Session average <b>${f.avg}</b></p></div>
+        <div class="bars" data-level="${f.lowLv}">
+          <div class="br"><span>1% low</span><b>${f.low1}</b><div class="trk"><i style="width:${pct(f.low1)}"></i></div></div>
+          <div class="br"><span>0.1% low</span><b>${f.low01}</b><div class="trk"><i style="width:${pct(f.low01)}"></i></div></div>
+          <u class="capline"></u><span class="caplabel">cap 279</span>
+          ${f.lowLv ? `<span class="chip lv">${ic(f.lowLv === 'bad' ? 'stop' : 'warn')}Stutter</span>` : ''}
+        </div>
+        <div class="by" data-level="${f.byLv}"><span>Held back by</span><b>${f.by}</b><p>${f.why}</p></div>
+      </div>
+      ${b ? '' : `<div class="t strip">
+        <div data-level="${d.ping.lv}">${ic('ping')}Ping <b>${d.ping.v}</b> ms</div>
+        <div>${ic('net')}Network <b>${d.net.down}</b> down, <b>${d.net.up}</b> up Mb/s</div>
+        <div>${ic('disk')}Disk C: <b>312</b> GB free</div>
+      </div>`}
+    </div>
+    <div class="s-side">
+      <div class="t"><div class="sd"><h3>${ic('spark')}Claude Code</h3></div>
+        ${d.sessions.map(s => `<div class="ses" data-state="${s.state}">
+          <span class="ses-ic">${ic({ working: 'spin', needs: 'bell', done: 'check', failed: 'x' }[s.state], s.state === 'working' ? 'spin' : '')}</span>
+          <div><strong>${s.name}</strong><p>${ic(s.tool)}${s.step}</p>${s.prev ? `<p class="prev">${ic(s.ptool)}${s.prev}</p>` : ''}</div>
+          <span class="chip">${s.word}</span></div>`).join('')}
+      </div>
+      <div class="t"><div class="sd"><h3>${ic('gauge')}Claude usage</h3><span><u></u>even pace</span></div>
+        <div class="use" data-level="${d.u5.lv}"><div class="use-h"><span>5-hour limit</span><b>${d.u5.v}%</b></div><div class="pace"><i style="width:${d.u5.v}%"></i><u style="left:64%"></u></div><p>${d.u5.note}</p></div>
+        <div class="use" data-level=""><div class="use-h"><span>Weekly limit</span><b>31%</b></div><div class="pace"><i style="width:31%"></i><u style="left:52%"></u></div><p>Resets Thursday 09:00. On pace for 60%.</p></div>
+      </div>
+      <div class="t"><div class="sd"><h3>${ic('headset')}Discord</h3><span>Late Shift</span></div>
+        ${d.dc.map((m, i) => `<div class="dc ${m.sp && !m.mute ? 'sp' : ''}"><span class="av">${m.n[0].toUpperCase()}</span><span>${m.n}</span>
+          <span class="st">${m.mute ? (i === 0 ? `<span class="badge">${ic('micOff')}You are muted</span>` : ic('micOff')) : ''}</span></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- page state ---------- */
+const S = { sc: 'fine' };
+const $ = s => document.querySelector(s);
+function fit() { const f = $('#scr'); if (f.firstElementChild) f.firstElementChild.style.transform = `scale(${f.clientWidth / 1000})`; }
+function render() {
+  document.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', S[seg.dataset.key] === b.dataset.v)));
+  $('#scr').innerHTML = `<div class="skin">${screenHTML(SC[S.sc])}</div>`;
+  fit();
+}
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S[b.parentElement.dataset.key] = b.dataset.v; render(); });
+addEventListener('resize', fit);
+render();
+</script>
+</body>
+</html>
