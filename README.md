@@ -84,8 +84,11 @@ powershell -ExecutionPolicy Bypass -File build\publish.ps1
 
 `assets\make-icon.ps1` rebuilds the icon from `assets\lurkout-icon.svg`.
 
-## Credits
+## Credits and licence
 
 Built on LibreHardwareMonitor and Intel's PresentMon, among others; see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Lurkout is not affiliated with SteelSeries,
 Anthropic, OpenAI, NVIDIA, AMD or Intel.
+
+Lurkout itself is under the MIT licence ([LICENSE](LICENSE)). The parts it is built on keep
+their own licences, listed in the notices.

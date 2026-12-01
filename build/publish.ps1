@@ -39,7 +39,10 @@ if (Test-Path (Join-Path $root 'LICENSE')) { Copy-Item (Join-Path $root 'LICENSE
 
 $zip = Join-Path $dist "Lurkout-$version-win-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path $folder -DestinationPath $zip -CompressionLevel Optimal
+# Windows' own tar, not Compress-Archive: in Windows PowerShell that writes folder names with
+# backslashes, which unzip tools other than Explorer read as odd file names.
+tar.exe -a -c -f $zip -C $dist Lurkout
+if ($LASTEXITCODE -ne 0) { throw 'Zipping failed.' }
 
 Get-ChildItem $folder -Recurse -File -Force | ForEach-Object {
     '{0,10:N0} KB  {1}' -f ($_.Length / 1KB), $_.FullName.Substring($folder.Length + 1)
