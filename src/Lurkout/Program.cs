@@ -23,6 +23,19 @@ static class Program
         // then unmutes it, and logs every step to lurkout.log. Aux is chosen because it is usually silent.
         if (args.Contains("--sonar-selftest")) return SonarSelfTest();
 
+        // "--pawnio-test" downloads PawnIO's installer, checks its signature and deletes it, without
+        // running it; "--pawnio-test <file>" only checks that file's signature. Results go to lurkout.log.
+        int pawnAt = Array.IndexOf(args, "--pawnio-test");
+        if (pawnAt >= 0)
+        {
+            bool given = pawnAt + 1 < args.Length;
+            string file = given ? args[pawnAt + 1] : PawnIoInstaller.Download();
+            var (signed, signer) = PawnIoInstaller.Verify(file);
+            Log.Write("test", $"PawnIO check of {(given ? file : "the download")}: {(signed ? "accepted" : "refused")} ({signer})");
+            if (!given) File.Delete(file);
+            return signed ? 0 : 1;
+        }
+
         // "--connect-claude" does what the Setup card's Connect button does, without a window,
         // and writes the outcome to lurkout.log. Exit code 0 means connected.
         if (args.Contains("--connect-claude"))

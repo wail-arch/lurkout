@@ -47,9 +47,10 @@ static class Setup
                 : startup
                     ? new Check("startup", "Start with Windows", CheckState.NeedsAction, $"On, but for a copy in another folder ({Path.GetDirectoryName(taskCommand)}).", "Use this copy")
                     : new Check("startup", "Start with Windows", CheckState.NeedsAction, "Off. Opens Lurkout at sign-in with administrator rights, without a prompt each time.", "Turn on"),
-            PawnIoInstalled()
+            PawnIoInstaller.Installed()
                 ? new Check("pawnio", "CPU temperature driver", CheckState.Ready, "PawnIO is installed.", null)
-                : new Check("pawnio", "CPU temperature driver", CheckState.NeedsAction, "PawnIO is not installed. It is the signed driver that reads CPU temperature, made for tools like this.", "Get PawnIO"),
+                : new Check("pawnio", "CPU temperature driver", CheckState.NeedsAction,
+                    "Not installed. PawnIO is the signed driver tools like this use to read CPU temperature. Install downloads it from its official page.", "Install"),
             FrameRate.CounterPath is { } counter
                 ? new Check("presentmon", "Frame counter", CheckState.Ready, Path.GetDirectoryName(counter) == Path.Combine(AppContext.BaseDirectory, "tools") ? "PresentMon is included." : "Using PresentMon from CapFrameX.", null)
                 : new Check("presentmon", "Frame counter", CheckState.NeedsAction, "PresentMon is missing from the tools folder, so frame rate can't be measured.", null),
@@ -71,12 +72,6 @@ static class Setup
     }
 
     public static bool IsAdmin() => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
-
-    static bool PawnIoInstalled()
-    {
-        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO");
-        return key is not null;
-    }
 
     public static bool ClaudeInstalled() => Directory.Exists(ClaudeFolder) || FindClaudeCli() is not null;
 
@@ -121,6 +116,21 @@ static class Setup
     }
 
     // ------------------------------------------------------------------ the fixes (each one starts from a button)
+
+    /// <summary>
+    /// Starts a fresh copy, which takes over from this one, so newly installed parts (a driver)
+    /// are picked up. Keeps administrator rights when this copy has them; asks Windows otherwise.
+    /// </summary>
+    public static bool RestartLurkout()
+    {
+        if (!IsAdmin()) return RestartAsAdmin();
+        try
+        {
+            Process.Start(new ProcessStartInfo(ExePath, $"--replace {Environment.ProcessId}") { UseShellExecute = false });
+            return true;
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; }
+    }
 
     /// <summary>Starts a second copy with administrator rights (Windows asks), and reports whether it started.</summary>
     public static bool RestartAsAdmin()

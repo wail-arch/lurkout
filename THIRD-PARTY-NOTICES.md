@@ -22,8 +22,10 @@ The Apache-2.0 licence text is at https://www.apache.org/licenses/LICENSE-2.0.
 
 ## Used when present, not shipped
 
-- **PawnIO**, the signed driver that lets Windows programs read CPU temperature. Installed by you
-  from https://pawnio.eu/ if you want CPU temperature; Lurkout only links to it.
+- **PawnIO**, the signed driver that lets Windows programs read CPU temperature, by namazso
+  (https://pawnio.eu/). Not shipped with Lurkout: when you press Install in Setup, Lurkout
+  downloads the official installer from PawnIO's own download link and runs it, after checking
+  it is signed by namazso.
 - **SteelSeries GG / Sonar.** Lurkout talks to Sonar's local interface on your PC. SteelSeries
   does not publish or support that interface, and Lurkout is not affiliated with SteelSeries.
 - **Claude Code** (Anthropic) and **Codex** (OpenAI). Lurkout reads what they report on your PC.

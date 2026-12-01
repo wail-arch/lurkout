@@ -30,7 +30,7 @@ and has a button when Lurkout can fix it. Nothing changes until you press a butt
 |---|---|---|
 | Administrator rights | Windows only shares CPU temperature and power with them. | Restarts Lurkout with them (Windows asks). |
 | Start with Windows | Opens Lurkout when you sign in, with administrator rights, without a prompt each time. | Turns it on or off (Windows asks once). |
-| CPU temperature driver | PawnIO, the small signed driver tools like this use to read CPU temperature. | Opens pawnio.eu to install it. |
+| CPU temperature driver | PawnIO, the small signed driver tools like this use to read CPU temperature. | Downloads PawnIO's official installer, runs it only if it is signed by PawnIO's author, then restarts Lurkout. |
 | Frame counter | PresentMon, Intel's frame counter. It comes with Lurkout. | – |
 | Claude | A small add-on in Claude that reports sessions and limits to Lurkout. | Installs it for you. |
 | Codex | Nothing to set up: Lurkout reads Codex's own files. | – |
@@ -55,7 +55,11 @@ needs a look.
 
 Everything. Lurkout reads your hardware, Windows' frame records, Codex's files and Sonar's mixer,
 all on this PC. The Claude add-on only talks to Lurkout at `127.0.0.1` (this same PC) and sends
-short labels, never your prompts or files. Lurkout keeps its log and settings in
+short labels, never your prompts or files.
+
+The one time Lurkout goes on the internet is when you press **Install** on the CPU temperature
+driver line: it downloads PawnIO from the link on PawnIO's own site
+(`github.com/namazso/PawnIO.Setup`), sending nothing about you. Lurkout keeps its log and settings in
 `%LOCALAPPDATA%\Lurkout`.
 
 ## Removing it

@@ -148,6 +148,7 @@ sealed class SetupCard : Grid
         {
             "admin" or "startup" => "Waiting for Windows to ask for permission…",
             "claude" => "Installing the add-on in Claude…",
+            "pawnio" => "Downloading PawnIO from its official page…",
             _ => "",
         };
         Task.Run(() =>
@@ -170,8 +171,18 @@ sealed class SetupCard : Grid
                                   : "Windows did not make the change (permission was not given).";
                         break;
                     case "pawnio":
-                        Setup.OpenPawnIoSite();
-                        text = "PawnIO's site is open in your browser. Install it there, then restart Lurkout.";
+                        PawnIoOutcome outcome;
+                        (outcome, text) = PawnIoInstaller.Install(step => Dispatcher.BeginInvoke(() => message.Text = step));
+                        ok = outcome is PawnIoOutcome.Installed or PawnIoOutcome.NeedsRestartOfWindows;
+                        if (outcome == PawnIoOutcome.Failed) Setup.OpenPawnIoSite();   // the way it used to work, as a fallback
+                        if (outcome == PawnIoOutcome.Installed)
+                        {
+                            // The hardware reader only finds the driver when it starts, so Lurkout starts again.
+                            Dispatcher.BeginInvoke(() => message.Text = "PawnIO is installed. Restarting Lurkout so it can read CPU temperature…");
+                            Thread.Sleep(1500);
+                            if (Setup.RestartLurkout()) { Dispatcher.BeginInvoke(Program.Quit); return; }
+                            text = "PawnIO is installed. Restart Lurkout as administrator to see CPU temperature.";
+                        }
                         break;
                     case "claude":
                         (ok, text) = Setup.ConnectClaude();
