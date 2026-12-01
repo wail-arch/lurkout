@@ -87,6 +87,7 @@ static class Program
                 panel.Show(readings);
                 if (++seen != snapshotTick) return;   // the first readings are incomplete: speeds and loads need two samples
                 SavePicture(panel, snapshotPath);
+                Housekeeping.RemoveOldUnpackedCopies();
                 app.Shutdown();
             });
             monitor.Start();
@@ -110,6 +111,8 @@ static class Program
         monitor.Start();
         panel.Setup.Refresh();
         if ((!testing && !Setup.SetupSeen()) || args.Contains("--setup")) panel.Setup.Open();   // "--setup" opens it for testing
+        // Once the window is up (WPF's parts are loaded by then), tidy older versions' leftovers.
+        window.ContentRendered += (_, _) => Task.Run(Housekeeping.RemoveOldUnpackedCopies);
         return app.Run(window);
     }
 

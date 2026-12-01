@@ -1,6 +1,12 @@
-# Lurkout
+<p align="center">
+  <img src="assets/lurkout-256.png" width="128" height="128" alt="Lurkout's icon: a little lurker with big cyan eyes peeking over a ledge">
+</p>
 
-A small panel for a second screen on Windows. While you game or code, it keeps an eye on:
+<h1 align="center">Lurkout</h1>
+
+<p align="center">A watchful panel for small secondary screens on Windows,<br>like a 13–16" portable monitor next to your main one.</p>
+
+While you game or code on your main screen, Lurkout sits on the small one and keeps an eye on:
 
 - **CPU and GPU**: temperature first, then load, power and fan; memory and video memory.
 - **Frame rate** of the game in front: the live number, and the 1% and 0.1% lows that show stutter.
@@ -9,8 +15,9 @@ A small panel for a second screen on Windows. While you game or code, it keeps a
 - **Audio** (SteelSeries Sonar): the mixer's sliders, and a mic mute that really mutes, everywhere.
   Ctrl+Alt+M mutes and unmutes from inside a game.
 
-It is a native Windows app, built to stay out of the way: about 60–70 MB of memory and well under
-1% of the CPU, with nothing injected into games.
+It is a native Windows app, built to stay out of the way: about 60–70 MB of memory, well under
+1% of the CPU, nothing injected into games, and about 0.1 MB an hour written to disk. Its
+16:10 layout scales to fit whatever screen it is on.
 
 ## Get it
 
@@ -59,8 +66,10 @@ short labels, never your prompts or files.
 
 The one time Lurkout goes on the internet is when you press **Install** on the CPU temperature
 driver line: it downloads PawnIO from the link on PawnIO's own site
-(`github.com/namazso/PawnIO.Setup`), sending nothing about you. Lurkout keeps its log and settings in
-`%LOCALAPPDATA%\Lurkout`.
+(`github.com/namazso/PawnIO.Setup`), sending nothing about you.
+
+Lurkout keeps its log and settings in `%LOCALAPPDATA%\Lurkout`: a few small files, with the log
+capped at 256 KB.
 
 ## Removing it
 
