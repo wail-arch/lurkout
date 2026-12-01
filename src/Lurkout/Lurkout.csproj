@@ -6,7 +6,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>Lurkout</RootNamespace>
     <AssemblyName>Lurkout</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Product>Lurkout</Product>
     <Description>A side-screen panel for gaming and coding: hardware, frame rate, Claude and Codex, audio.</Description>
     <!-- English only: leaves out WPF's translated error messages, which would only add size. -->
