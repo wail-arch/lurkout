@@ -284,21 +284,31 @@ static class Setup
 
     // ------------------------------------------------------------------ first start
 
-    sealed record Settings(bool SetupSeen);
+    /// <summary>What Lurkout remembers between starts. Missing fields read as false.</summary>
+    sealed record Settings(bool SetupSeen = false, bool TrayTipShown = false);
 
-    public static bool SetupSeen()
+    static Settings LoadSettings()
     {
-        try { return File.Exists(SettingsPath) && JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsPath))?.SetupSeen == true; }
-        catch (Exception e) when (e is IOException or JsonException) { return false; }
+        try { return File.Exists(SettingsPath) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsPath)) ?? new() : new(); }
+        catch (Exception e) when (e is IOException or JsonException) { return new(); }
     }
 
-    public static void MarkSetupSeen()
+    static void SaveSettings(Settings settings)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new Settings(true)));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings));
         }
         catch (IOException) { }
     }
+
+    public static bool SetupSeen() => LoadSettings().SetupSeen;
+
+    public static void MarkSetupSeen() => SaveSettings(LoadSettings() with { SetupSeen = true });
+
+    /// <summary>Whether the "still running in the tray" notice has been shown once already.</summary>
+    public static bool TrayTipShown() => LoadSettings().TrayTipShown;
+
+    public static void MarkTrayTipShown() => SaveSettings(LoadSettings() with { TrayTipShown = true });
 }

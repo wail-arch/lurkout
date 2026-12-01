@@ -152,7 +152,8 @@ sealed class Sonar : IDisposable
             }
             if (status is not SonarStatus.Live)
             {
-                lock (gate) last = new SonarPicture(status, [], false);
+                // The mic mute works through Windows with or without Sonar, so its state is still reported.
+                lock (gate) last = new SonarPicture(status, [], Microphones.AllMuted());
                 Changed?.Invoke(last);
             }
 

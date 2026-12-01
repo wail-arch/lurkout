@@ -45,6 +45,11 @@ needs a look.
 - In full screen, clicking the panel does not take focus from your game.
 - **Esc**, or a double-click on the top bar, leaves full screen.
 - **Ctrl+Alt+M** mutes and unmutes your mic from anywhere.
+- Lurkout has an icon by the clock (Windows may first put it behind the **^** arrow; drag it
+  out to keep it in view). It turns red while your mic is muted, shows temperatures when you
+  point at it, and brings the panel back on a click. Right-click it for the menu.
+- Closing the window keeps Lurkout running in that icon. To stop it, right-click the icon and
+  choose **Quit Lurkout**.
 
 ## What stays on your PC
 
@@ -56,7 +61,8 @@ short labels, never your prompts or files. Lurkout keeps its log and settings in
 ## Removing it
 
 1. In Setup, turn **Start with Windows** off.
-2. Close Lurkout and delete its folder, and `%LOCALAPPDATA%\Lurkout`.
+2. Quit Lurkout (right-click its icon by the clock), then delete its folder, and
+   `%LOCALAPPDATA%\Lurkout`.
 3. If you connected Claude: run `claude plugin uninstall lurkout-bridge@lurkout`, then
    `claude plugin marketplace remove lurkout`.
 

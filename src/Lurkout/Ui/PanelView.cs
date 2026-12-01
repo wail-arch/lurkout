@@ -134,7 +134,7 @@ sealed class PanelView : Canvas
     public void ShowAudio(SonarPicture picture)
     {
         Audio.Show(picture);
-        micFlag.Visibility = picture.Status == SonarStatus.Live && picture.MicMuted ? Visibility.Visible : Visibility.Collapsed;
+        micFlag.Visibility = picture.MicMuted ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Draws the agent sessions and limits. Called on the screen's own thread.</summary>

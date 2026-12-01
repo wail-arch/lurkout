@@ -160,7 +160,7 @@ sealed class SetupCard : Grid
                 {
                     case "admin":
                         ok = Setup.RestartAsAdmin();
-                        if (ok) { Dispatcher.BeginInvoke(() => Application.Current.Shutdown()); return; }
+                        if (ok) { Dispatcher.BeginInvoke(Program.Quit); return; }
                         text = "Windows did not get permission, so Lurkout stays as it is.";
                         break;
                     case "startup":

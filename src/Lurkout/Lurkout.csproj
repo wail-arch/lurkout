@@ -26,6 +26,8 @@
   <ItemGroup>
     <!-- The same icon inside the app, for the window's title bar and the taskbar. -->
     <Resource Include="..\..\assets\lurkout.ico" Link="lurkout.ico" />
+    <!-- The tray icon's "mic muted" version. -->
+    <Resource Include="..\..\assets\lurkout-muted.ico" Link="lurkout-muted.ico" />
   </ItemGroup>
 
   <ItemGroup>

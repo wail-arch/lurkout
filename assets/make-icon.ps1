@@ -1,4 +1,4 @@
-# Rebuilds lurkout.ico from lurkout-icon.svg.
+﻿# Rebuilds lurkout.ico (and the tray's lurkout-muted.ico) from lurkout-icon.svg.
 # Edge draws the vector once at 1024 px with a transparent background; each size Windows uses is
 # then scaled down from that with high-quality filtering and stored in one .ico (PNG inside, which
 # Windows supports since Vista). Run from anywhere: powershell -File assets\make-icon.ps1
@@ -43,21 +43,47 @@ try {
     $source.Dispose()
 
     # 3. Pack them into one .ico: a 6-byte header, a 16-byte entry per size, then the PNGs.
-    $out = New-Object IO.MemoryStream
-    $w = New-Object IO.BinaryWriter $out
-    $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
-    $offset = 6 + 16 * $sizes.Count
-    for ($i = 0; $i -lt $sizes.Count; $i++) {
-        $s = $sizes[$i]
-        $w.Write([byte]($s % 256)); $w.Write([byte]($s % 256))   # 256 is written as 0
-        $w.Write([byte]0); $w.Write([byte]0)
-        $w.Write([uint16]1); $w.Write([uint16]32)
-        $w.Write([uint32]$images[$i].Length); $w.Write([uint32]$offset)
-        $offset += $images[$i].Length
+    function Write-Ico($path, $pngs) {
+        $out = New-Object IO.MemoryStream
+        $w = New-Object IO.BinaryWriter $out
+        $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
+        $offset = 6 + 16 * $sizes.Count
+        for ($i = 0; $i -lt $sizes.Count; $i++) {
+            $s = $sizes[$i]
+            $w.Write([byte]($s % 256)); $w.Write([byte]($s % 256))   # 256 is written as 0
+            $w.Write([byte]0); $w.Write([byte]0)
+            $w.Write([uint16]1); $w.Write([uint16]32)
+            $w.Write([uint32]$pngs[$i].Length); $w.Write([uint32]$offset)
+            $offset += $pngs[$i].Length
+        }
+        foreach ($img in $pngs) { $w.Write($img) }
+        [IO.File]::WriteAllBytes($path, $out.ToArray())
+        $w.Dispose()
     }
-    foreach ($img in $images) { $w.Write($img) }
-    [IO.File]::WriteAllBytes($ico, $out.ToArray())
-    $w.Dispose()
+    Write-Ico $ico $images
+
+    # 4. The tray's "mic muted" version: the same icon with a red no-entry badge in the corner,
+    #    ringed in the icon's background colour so it stays readable at 16 px.
+    $muted = for ($i = 0; $i -lt $sizes.Count; $i++) {
+        $s = $sizes[$i]
+        $bmp = [Drawing.Bitmap]::FromStream((New-Object IO.MemoryStream (, $images[$i])))
+        $g = [Drawing.Graphics]::FromImage($bmp)
+        $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+        $d = [math]::Round($s * 0.5); $ring = [math]::Max(1, $s / 16)
+        $x = $s - $d; $y = $s - $d
+        $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(255, 0x0B, 0x0F, 0x17))), $x - $ring, $y - $ring, $d + 2 * $ring, $d + 2 * $ring)
+        $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(255, 0xF0, 0x55, 0x4E))), $x, $y, $d, $d)
+        $pen = New-Object Drawing.Pen ([Drawing.Color]::White), ([math]::Max(1.5, $s * 0.09))
+        $pen.StartCap = [Drawing.Drawing2D.LineCap]::Round; $pen.EndCap = [Drawing.Drawing2D.LineCap]::Round
+        $g.DrawLine($pen, $x + $d * 0.28, $y + $d * 0.72, $x + $d * 0.72, $y + $d * 0.28)
+        $g.Dispose()
+        $ms = New-Object IO.MemoryStream
+        $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
+        $bmp.Dispose()
+        , $ms.ToArray()
+    }
+    Write-Ico (Join-Path $here 'lurkout-muted.ico') $muted
 
     # A PNG of the large size too, for anything that wants a picture rather than an .ico.
     [IO.File]::WriteAllBytes((Join-Path $here 'lurkout-256.png'), $images[0])

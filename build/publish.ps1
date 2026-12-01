@@ -9,11 +9,14 @@
 #   Lurkout\integrations\            the Claude add-on, installed from Lurkout's Setup card
 #   Lurkout\README.md, THIRD-PARTY-NOTICES.md
 #   Lurkout-<version>-win-x64.zip    the same folder, zipped
+#
+# -Dist <folder> puts the result somewhere else, e.g. while dist\Lurkout is open and running.
+param([string]$Dist)
 $ErrorActionPreference = 'Stop'
 
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $project = Join-Path $root 'src\Lurkout\Lurkout.csproj'
-$dist = Join-Path $root 'dist'
+$dist = if ($Dist) { $Dist } else { Join-Path $root 'dist' }
 $folder = Join-Path $dist 'Lurkout'
 $version = ([regex]'<Version>([^<]+)</Version>').Match((Get-Content $project -Raw)).Groups[1].Value
 if (-not $version) { throw 'No <Version> in Lurkout.csproj.' }

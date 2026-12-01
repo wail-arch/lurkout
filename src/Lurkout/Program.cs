@@ -45,6 +45,7 @@ static class Program
 
         var app = new Application { ShutdownMode = snapshotPath is null ? ShutdownMode.OnMainWindowClose : ShutdownMode.OnExplicitShutdown };
         var panel = new PanelView();
+        PanelWindow? window = null;   // made just before the app runs; the tray follows the readings through it
         using var monitor = new HardwareMonitor();
         using var agents = new AgentHub();
         agents.Changed += picture => app.Dispatcher.BeginInvoke(() => panel.ShowAgents(picture));
@@ -53,7 +54,7 @@ static class Program
         codex.Changed += agents.ReportCodex;
         codex.Start();
         using var sonar = new Sonar();
-        sonar.Changed += picture => app.Dispatcher.BeginInvoke(() => panel.ShowAudio(picture));
+        sonar.Changed += picture => app.Dispatcher.BeginInvoke(() => { panel.ShowAudio(picture); window?.ShowMic(picture.MicMuted); });
         panel.Audio.MicPressed = sonar.ToggleMic;
         panel.Audio.MutePressed = sonar.ToggleMute;
         panel.Audio.VolumeSet = sonar.SetVolume;
@@ -86,16 +87,31 @@ static class Program
         string? picturePath = pictureAt >= 0 && pictureAt + 1 < args.Length ? args[pictureAt + 1] : null;
         int pictureTick = afterAt >= 0 && afterAt + 1 < args.Length && int.TryParse(args[afterAt + 1], out int s) ? Math.Max(2, s) : 5;
         int shown = 0;
+        window = new PanelWindow(panel, sonar.ToggleMic, tray: !testing || args.Contains("--tray"));   // "--tray" adds it to a test run
         monitor.Updated += readings => app.Dispatcher.BeginInvoke(() =>
         {
             panel.Show(readings);
+            window.ShowReadings(readings);
             if (picturePath is not null && ++shown == pictureTick) SavePicture(panel, picturePath, alreadyOnScreen: true);
         });
         monitor.Start();
         panel.Setup.Refresh();
         if ((!testing && !Setup.SetupSeen()) || args.Contains("--setup")) panel.Setup.Open();   // "--setup" opens it for testing
-        return app.Run(new PanelWindow(panel, sonar.ToggleMic));
+        return app.Run(window);
     }
+
+    /// <summary>True once Lurkout is really quitting, not just hiding its window to the tray.</summary>
+    public static bool Quitting { get; private set; }
+
+    /// <summary>Quits Lurkout: the tray's "Quit", and the Setup card's restart with administrator rights.</summary>
+    public static void Quit()
+    {
+        Quitting = true;
+        Application.Current.Shutdown();
+    }
+
+    /// <summary>Asked of a second copy's start: the open one shows itself (see PanelWindow).</summary>
+    public static readonly int ShowMessage = RegisterWindowMessage("Lurkout.ShowPanel");
 
     /// <summary>Holds Lurkout's name for this sign-in, or returns null when another copy already holds it.</summary>
     static Mutex? TakeSingleInstance()
@@ -117,22 +133,25 @@ static class Program
         catch (InvalidOperationException) { }
     }
 
+    /// <summary>
+    /// Tells the open copy to show itself, even when it is hidden in the tray. The message goes to
+    /// every window and only Lurkout's answers it; this copy (started by you, so allowed to) lets
+    /// the other one come to the front.
+    /// </summary>
     static void ShowOtherCopy()
     {
-        var window = FindWindow(null, "Lurkout");
-        if (window == IntPtr.Zero) return;
-        ShowWindow(window, 9);                    // SW_RESTORE, in case it was minimised
-        SetForegroundWindow(window);
+        AllowSetForegroundWindow(-1);             // ASFW_ANY
+        PostMessage(new IntPtr(0xFFFF), ShowMessage, IntPtr.Zero, IntPtr.Zero);   // HWND_BROADCAST
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    static extern IntPtr FindWindow(string? className, string windowName);
+    static extern int RegisterWindowMessage(string name);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
-    static extern bool ShowWindow(IntPtr window, int command);
+    static extern bool PostMessage(IntPtr window, int msg, IntPtr wParam, IntPtr lParam);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
-    static extern bool SetForegroundWindow(IntPtr window);
+    static extern bool AllowSetForegroundWindow(int processId);
 
     static int SonarSelfTest()
     {
@@ -181,6 +200,7 @@ static class Program
 /// it lives on the side monitor. In full screen a click on the panel does not take focus away from
 /// whatever is in front (your game keeps it); double-click the top bar to leave full screen.
 /// Ctrl+Alt+M mutes and unmutes the mic from anywhere, game included.
+/// Closing the window hides it to the tray icon, which keeps Lurkout running; Quit is in its menu.
 /// </summary>
 sealed class PanelWindow : Window
 {
@@ -189,11 +209,25 @@ sealed class PanelWindow : Window
 
     readonly PanelView panel;
     readonly Action toggleMic;
-    bool fullScreen;
+    readonly TrayIcon? tray;
+    bool fullScreen, micMuted;
+    string? cpuTemp, gpuTemp;
 
-    public PanelWindow(PanelView panel, Action toggleMic)
+    public PanelWindow(PanelView panel, Action toggleMic, bool tray)
     {
         (this.panel, this.toggleMic) = (panel, toggleMic);
+        if (tray)
+        {
+            this.tray = new TrayIcon
+            {
+                ShowPanel = ShowPanel,
+                HidePanel = Hide,
+                ToggleMic = toggleMic,
+                OpenSetup = () => { ShowPanel(); panel.Setup.Open(); },
+                Quit = Program.Quit,
+                PanelShowing = () => IsVisible && WindowState != WindowState.Minimized,
+            };
+        }
         Title = "Lurkout";
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/lurkout.ico"));
         Background = Theme.Bg;
@@ -218,16 +252,76 @@ sealed class PanelWindow : Window
         System.Windows.Interop.HwndSource.FromHwnd(handle).AddHook(Hook);
         bool shortcut = RegisterHotKey(handle, HotkeyMic, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_M);
         panel.Audio.Shortcut = shortcut ? "Ctrl+Alt+M" : null;   // taken by another app: no hint shown
+
+        // A second start asks this copy to show itself. When this copy runs as administrator,
+        // Windows drops messages from ordinary programs unless they are let through.
+        ChangeWindowMessageFilterEx(handle, Program.ShowMessage, 1, IntPtr.Zero);   // MSGFLT_ALLOW
+        if (tray is not null)
+        {
+            tray.Shortcut = panel.Audio.Shortcut;
+            tray.Attach(handle);
+        }
+    }
+
+    /// <summary>The tray's hover text: the two temperatures and the mic.</summary>
+    public void ShowReadings(Readings r)
+    {
+        cpuTemp = r.CpuTemp is { } c ? $"{c:0}°" : null;
+        gpuTemp = r.GpuTemp is { } g ? $"{g:0}°" : null;
+        UpdateTray();
+    }
+
+    public void ShowMic(bool muted)
+    {
+        micMuted = muted;
+        UpdateTray();
+    }
+
+    void UpdateTray()
+    {
+        if (tray is null) return;
+        var parts = new List<string>();
+        if (cpuTemp is not null) parts.Add($"CPU {cpuTemp}");
+        if (gpuTemp is not null) parts.Add($"GPU {gpuTemp}");
+        parts.Add(micMuted ? "mic muted" : "mic on");
+        tray.Show("Lurkout\n" + string.Join(" · ", parts), micMuted);
+    }
+
+    /// <summary>Brings the panel back from the tray (or from minimised) and in front.</summary>
+    void ShowPanel()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = fullScreen ? WindowState.Maximized : WindowState.Normal;
+        Activate();
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        // With the tray icon there, closing only hides the window; Quit in the tray menu ends Lurkout.
+        if (!Program.Quitting && tray is { Added: true })
+        {
+            e.Cancel = true;
+            Hide();
+            if (!Setup.TrayTipShown())
+            {
+                tray.Notify("Lurkout is still running", "It's here in the tray. Right-click it to quit.");
+                Setup.MarkTrayTipShown();
+            }
+        }
+        base.OnClosing(e);
     }
 
     protected override void OnClosed(EventArgs e)
     {
         UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, HotkeyMic);
+        tray?.Dispose();
         base.OnClosed(e);
     }
 
     IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (tray is not null && tray.Handle(msg, wParam, lParam)) { handled = true; return IntPtr.Zero; }
+        if (msg == Program.ShowMessage) { ShowPanel(); handled = true; return IntPtr.Zero; }
         if (msg == WM_HOTKEY && wParam.ToInt32() == HotkeyMic) { Log.Write("key", "Ctrl+Alt+M"); toggleMic(); handled = true; }
         else if (msg == WM_MOUSEACTIVATE && fullScreen) { handled = true; return MA_NOACTIVATE; }
         return IntPtr.Zero;
@@ -247,4 +341,7 @@ sealed class PanelWindow : Window
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, int message, int action, IntPtr changeInfo);
 }
