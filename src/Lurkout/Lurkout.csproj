@@ -6,6 +6,11 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>Lurkout</RootNamespace>
     <AssemblyName>Lurkout</AssemblyName>
+    <Version>0.1.0</Version>
+    <Product>Lurkout</Product>
+    <Description>A side-screen panel for gaming and coding: hardware, frame rate, Claude and Codex, audio.</Description>
+    <!-- English only: leaves out WPF's translated error messages, which would only add size. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The program file's icon (Explorer, desktop shortcuts). Rebuilt by assets\make-icon.ps1. -->
@@ -31,6 +36,14 @@
   <ItemGroup>
     <!-- Reads temperatures, loads, fans and power from the hardware. -->
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shipped next to Lurkout.exe (never packed inside it): Intel's frame counter with its licence,
+         and the Claude add-on, which the Setup card installs from here. -->
+    <None Include="..\..\third-party\PresentMon\PresentMon.exe" Link="tools\PresentMon.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\third-party\PresentMon\LICENSE.txt" Link="tools\PresentMon-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\integrations\**\*" Link="integrations\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

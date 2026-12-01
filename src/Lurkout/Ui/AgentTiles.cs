@@ -89,6 +89,14 @@ sealed class ToolTile : FrameworkElement
 
     public void Show(AgentPicture value) { picture = value; InvalidateVisual(); }
 
+    /// <summary>Said instead of "no sessions" when the tool is missing or not connected; amber when it is something to do.</summary>
+    public (string Text, bool Act)? Note
+    {
+        get => note;
+        set { if (note != value) { note = value; InvalidateVisual(); } }
+    }
+    (string Text, bool Act)? note;
+
     protected override void OnRender(DrawingContext dc)
     {
         double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip, w = Width, h = Height;
@@ -116,7 +124,10 @@ sealed class ToolTile : FrameworkElement
 
         if (sessions.Count == 0)
         {
-            Ink.At(dc, Ink.Line("No sessions in the last two hours.", 12, Theme.Ink3, false, w - 32, dip), 16, RowTop + 16);
+            var (text, act) = note ?? ("No sessions in the last two hours.", false);
+            var line = Ink.Line(text, 12, act ? Theme.Warn : Theme.Ink3, false, w - 32, dip);
+            line.MaxLineCount = 2;
+            dc.DrawText(line, new Point(16, RowTop + 4));
         }
         var now = DateTime.UtcNow;
         for (int i = 0; i < Math.Min(2, sessions.Count); i++) Row(dc, dip, sessions[i], RowTop + i * RowHeight, now);

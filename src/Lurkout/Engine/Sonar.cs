@@ -42,6 +42,9 @@ sealed class Sonar : IDisposable
         @"C:\ProgramData\SteelSeries\GG\coreProps.json",
     ];
 
+    /// <summary>Whether SteelSeries GG (which carries Sonar) is installed on this PC.</summary>
+    public static bool Installed => PropsFiles.Any(File.Exists);
+
     public event Action<SonarPicture>? Changed;
 
     readonly HttpClient http;

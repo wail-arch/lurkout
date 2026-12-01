@@ -45,7 +45,7 @@ sealed class HardwareMonitor : IDisposable
             using var self = Process.GetCurrentProcess();
             var wall = Stopwatch.StartNew();
             var lastSelfCpu = self.TotalProcessorTime;
-            double lastSelfAt = 0, panelCpu = 0, panelMemory = self.WorkingSet64 / 1048576.0;
+            double lastSelfAt = 0, panelCpu = 0, panelMemory = OwnMemoryMb(self);
 
             var disk = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
             double diskFree = 0, diskTotal = 0;
@@ -101,7 +101,7 @@ sealed class HardwareMonitor : IDisposable
                     var selfCpu = self.TotalProcessorTime;
                     if (at > lastSelfAt) panelCpu = (selfCpu - lastSelfCpu).TotalSeconds / (at - lastSelfAt) / Environment.ProcessorCount * 100;
                     (lastSelfCpu, lastSelfAt) = (selfCpu, at);
-                    panelMemory = self.WorkingSet64 / 1048576.0;
+                    panelMemory = OwnMemoryMb(self);
                 }
 
                 double ramUsed = Read(memory, SensorType.Data, "Memory Used") ?? 0;
@@ -185,6 +185,32 @@ sealed class HardwareMonitor : IDisposable
         if (namedPerThread || Topology.Length == 0 || Topology.Sum(core => core.Length) != loads.Length) return loads;
         return [.. Topology.Select(core => core.Max(thread => loads[thread]))];
     }
+
+    /// <summary>
+    /// The panel's own memory as Task Manager shows it: the private working set, i.e. memory only
+    /// Lurkout uses. The plain working set also counts Windows' shared parts (fonts, graphics
+    /// driver, system libraries) and reads two to three times higher. Older Windows without the
+    /// private figure fall back to the plain one.
+    /// </summary>
+    static double OwnMemoryMb(Process self)
+    {
+        var counters = new MemoryCountersEx2 { Size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MemoryCountersEx2>() };
+        if (GetProcessMemoryInfo(self.Handle, ref counters, counters.Size) && counters.PrivateWorkingSetSize != 0)
+            return counters.PrivateWorkingSetSize / 1048576.0;
+        return self.WorkingSet64 / 1048576.0;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct MemoryCountersEx2
+    {
+        public uint Size, PageFaultCount;
+        public nuint PeakWorkingSetSize, WorkingSetSize, QuotaPeakPagedPoolUsage, QuotaPagedPoolUsage,
+                     QuotaPeakNonPagedPoolUsage, QuotaNonPagedPoolUsage, PagefileUsage, PeakPagefileUsage,
+                     PrivateUsage, PrivateWorkingSetSize, SharedCommitUsage;
+    }
+
+    [System.Runtime.InteropServices.DllImport("psapi.dll")]
+    static extern bool GetProcessMemoryInfo(IntPtr process, ref MemoryCountersEx2 counters, uint size);
 
     /// <summary>For each physical core, the positions of its threads. Asked of Windows once.</summary>
     static readonly int[][] Topology = ReadTopology();

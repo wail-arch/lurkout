@@ -22,7 +22,8 @@ sealed class PanelView : Canvas
     static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
 
     readonly TextBlock status, footprint, clock, date;
-    readonly Border micFlag;
+    readonly Border micFlag, setupButton;
+    readonly TextBlock setupLabel;
     readonly Half cpu, gpu;
     readonly DieView die = new();
     readonly FanView fan = new();
@@ -39,6 +40,17 @@ sealed class PanelView : Canvas
         Place(Text("Lurkout", 14, Theme.Ink, bold: true), 18, 15);
         Place(status = Text("Starting…", 12, Theme.Ink2), 84, 17);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Height = 46 };
+        setupButton = new Border
+        {
+            Background = Theme.Track,
+            CornerRadius = new CornerRadius(99),
+            Padding = new Thickness(10, 3, 10, 3),
+            Margin = new Thickness(0, 0, 18, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Child = setupLabel = Text("Setup", 12, Theme.Ink2, bold: true),
+        };
+        right.Children.Add(setupButton);
         micFlag = new Border
         {
             Background = Theme.Bad,
@@ -76,6 +88,37 @@ sealed class PanelView : Canvas
         Place(claude = new ToolTile(Tool.Claude, 310, 175), 682, 46);
         Place(codex = new ToolTile(Tool.Codex, 310, 175), 682, 229);
         Place(Audio = new AudioTile(310, 205), 682, 412);
+
+        // ---- the Setup card, over everything while open ----
+        Place(Setup = new SetupCard(), 0, 0);
+        Setup.Checked += ShowSetup;
+        setupButton.MouseLeftButtonUp += (_, e) => { e.Handled = true; Setup.Open(); };
+    }
+
+    /// <summary>The Setup card. Opened by the top bar's button, or by the app on first start.</summary>
+    public SetupCard Setup { get; }
+
+    /// <summary>
+    /// Shows the results of the setup checks outside the card: how many things want attention on
+    /// the top bar's button, and a line in the Claude and Codex tiles when a tool is missing.
+    /// </summary>
+    void ShowSetup(IReadOnlyList<Check> checks)
+    {
+        int waiting = checks.Count(c => c.State == CheckState.NeedsAction && c.Action is not null);
+        setupLabel.Text = waiting > 0 ? $"Setup · {waiting}" : "Setup";
+        setupLabel.Foreground = waiting > 0 ? Theme.Warn : Theme.Ink2;
+        setupButton.Background = waiting > 0 ? Theme.Wash(Theme.Warn, 0.17) : Theme.Track;
+
+        var claudeCheck = checks.FirstOrDefault(c => c.Key == "claude");
+        claude.Note = claudeCheck?.State switch
+        {
+            CheckState.NotInstalled => ("Claude Code isn't installed on this PC.", false),
+            CheckState.NeedsAction => ("Not connected yet. Press Setup at the top to connect Claude.", true),
+            _ => null,
+        };
+        codex.Note = checks.FirstOrDefault(c => c.Key == "codex")?.State == CheckState.NotInstalled
+            ? ("Codex isn't installed on this PC.", false)
+            : null;
     }
 
     readonly ToolTile claude, codex;

@@ -11,5 +11,12 @@ file contents or prompts. If Lurkout is closed, reports are dropped and Claude w
 The usage limits are the figures Claude itself reports after each answer; the add-on does not
 ask any server for them.
 
-This folder is the saved copy. While it is being developed, the live copy is loaded from
-Claude's `dev-mods` folder for the session that built it.
+Lurkout's Setup card installs it: press **Connect** on the Claude line. To install it by hand,
+from a terminal, with `<lurkout>` being the folder Lurkout.exe is in:
+
+```
+claude plugin marketplace add "<lurkout>\integrations"
+claude plugin install lurkout-bridge@lurkout --scope user
+```
+
+Claude sessions started after that report to Lurkout.

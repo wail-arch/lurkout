@@ -23,8 +23,25 @@ static class Program
         // then unmutes it, and logs every step to lurkout.log. Aux is chosen because it is usually silent.
         if (args.Contains("--sonar-selftest")) return SonarSelfTest();
 
+        // "--connect-claude" does what the Setup card's Connect button does, without a window,
+        // and writes the outcome to lurkout.log. Exit code 0 means connected.
+        if (args.Contains("--connect-claude"))
+        {
+            var (ok, message) = Setup.ConnectClaude();
+            Log.Write("setup", $"--connect-claude: {message}");
+            return ok ? 0 : 1;
+        }
+
         int at = Array.IndexOf(args, "--snapshot");
         string? snapshotPath = at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
+        bool testing = snapshotPath is not null || args.Contains("--picture");
+
+        // One Lurkout at a time: a second start brings the open one to the front instead.
+        // "--replace N" is how a copy restarting itself with administrator rights hands over.
+        int replaceAt = Array.IndexOf(args, "--replace");
+        if (replaceAt >= 0 && replaceAt + 1 < args.Length && int.TryParse(args[replaceAt + 1], out int oldPid)) WaitForExit(oldPid);
+        using var single = testing ? null : TakeSingleInstance();
+        if (!testing && single is null) { ShowOtherCopy(); return 0; }
 
         var app = new Application { ShutdownMode = snapshotPath is null ? ShutdownMode.OnMainWindowClose : ShutdownMode.OnExplicitShutdown };
         var panel = new PanelView();
@@ -75,8 +92,47 @@ static class Program
             if (picturePath is not null && ++shown == pictureTick) SavePicture(panel, picturePath, alreadyOnScreen: true);
         });
         monitor.Start();
+        panel.Setup.Refresh();
+        if ((!testing && !Setup.SetupSeen()) || args.Contains("--setup")) panel.Setup.Open();   // "--setup" opens it for testing
         return app.Run(new PanelWindow(panel, sonar.ToggleMic));
     }
+
+    /// <summary>Holds Lurkout's name for this sign-in, or returns null when another copy already holds it.</summary>
+    static Mutex? TakeSingleInstance()
+    {
+        try
+        {
+            var mutex = new Mutex(true, @"Local\Lurkout.Panel", out bool first);
+            if (first) return mutex;
+            mutex.Dispose();
+            return null;
+        }
+        catch (UnauthorizedAccessException) { return null; }   // held by a copy running as administrator
+    }
+
+    static void WaitForExit(int pid)
+    {
+        try { using var old = System.Diagnostics.Process.GetProcessById(pid); old.WaitForExit(10_000); }
+        catch (ArgumentException) { }            // already gone
+        catch (InvalidOperationException) { }
+    }
+
+    static void ShowOtherCopy()
+    {
+        var window = FindWindow(null, "Lurkout");
+        if (window == IntPtr.Zero) return;
+        ShowWindow(window, 9);                    // SW_RESTORE, in case it was minimised
+        SetForegroundWindow(window);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern IntPtr FindWindow(string? className, string windowName);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ShowWindow(IntPtr window, int command);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr window);
 
     static int SonarSelfTest()
     {

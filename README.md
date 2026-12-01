@@ -1,0 +1,85 @@
+# Lurkout
+
+A small panel for a second screen on Windows. While you game or code, it keeps an eye on:
+
+- **CPU and GPU**: temperature first, then load, power and fan; memory and video memory.
+- **Frame rate** of the game in front: the live number, and the 1% and 0.1% lows that show stutter.
+- **Claude and Codex**: what each session is doing, which ones are waiting for you, and how much
+  of your 5-hour and weekly limits is used.
+- **Audio** (SteelSeries Sonar): the mixer's sliders, and a mic mute that really mutes, everywhere.
+  Ctrl+Alt+M mutes and unmutes from inside a game.
+
+It is a native Windows app, built to stay out of the way: about 60–70 MB of memory and well under
+1% of the CPU, with nothing injected into games.
+
+## Get it
+
+1. Download `Lurkout-<version>-win-x64.zip` from the Releases page and unzip it anywhere
+   (for example `Documents\Lurkout`).
+2. Open `Lurkout.exe`. Nothing else needs installing: .NET is packed inside.
+
+Windows may say it "protected your PC", because Lurkout is new and not signed by a company.
+Choose **More info**, then **Run anyway**.
+
+## First start: the Setup card
+
+Lurkout opens a Setup card listing what it uses on your PC. Each line says whether it is ready,
+and has a button when Lurkout can fix it. Nothing changes until you press a button.
+
+| Line | What it is for | The button |
+|---|---|---|
+| Administrator rights | Windows only shares CPU temperature and power with them. | Restarts Lurkout with them (Windows asks). |
+| Start with Windows | Opens Lurkout when you sign in, with administrator rights, without a prompt each time. | Turns it on or off (Windows asks once). |
+| CPU temperature driver | PawnIO, the small signed driver tools like this use to read CPU temperature. | Opens pawnio.eu to install it. |
+| Frame counter | PresentMon, Intel's frame counter. It comes with Lurkout. | – |
+| Claude | A small add-on in Claude that reports sessions and limits to Lurkout. | Installs it for you. |
+| Codex | Nothing to set up: Lurkout reads Codex's own files. | – |
+| SteelSeries Sonar | The Audio tile works with Sonar for now. | – |
+
+The card comes back any time from the **Setup** button at the top. It turns amber when something
+needs a look.
+
+## Using it
+
+- Drag the window to the side screen and press **F11** for full screen.
+- In full screen, clicking the panel does not take focus from your game.
+- **Esc**, or a double-click on the top bar, leaves full screen.
+- **Ctrl+Alt+M** mutes and unmutes your mic from anywhere.
+
+## What stays on your PC
+
+Everything. Lurkout reads your hardware, Windows' frame records, Codex's files and Sonar's mixer,
+all on this PC. The Claude add-on only talks to Lurkout at `127.0.0.1` (this same PC) and sends
+short labels, never your prompts or files. Lurkout keeps its log and settings in
+`%LOCALAPPDATA%\Lurkout`.
+
+## Removing it
+
+1. In Setup, turn **Start with Windows** off.
+2. Close Lurkout and delete its folder, and `%LOCALAPPDATA%\Lurkout`.
+3. If you connected Claude: run `claude plugin uninstall lurkout-bridge@lurkout`, then
+   `claude plugin marketplace remove lurkout`.
+
+PawnIO, if you installed it, is removed from Windows' **Installed apps** like any other program.
+
+## Build it yourself
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```powershell
+dotnet run --project src\Lurkout -c Release
+```
+
+To make the portable folder and zip in `dist\`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build\publish.ps1
+```
+
+`assets\make-icon.ps1` rebuilds the icon from `assets\lurkout-icon.svg`.
+
+## Credits
+
+Built on LibreHardwareMonitor and Intel's PresentMon, among others; see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Lurkout is not affiliated with SteelSeries,
+Anthropic, OpenAI, NVIDIA, AMD or Intel.

@@ -4,3 +4,6 @@ obj/
 
 # reports written by the sensor test (specific to one run on one PC)
 spikes/sensor-test/report-*.txt
+
+# portable builds made by build\publish.ps1
+dist/

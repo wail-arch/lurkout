@@ -60,7 +60,10 @@ sealed class FrameRate : IDisposable
     long sessionFrames;
     double sessionMs;
 
-    string? counter = CounterPlaces.FirstOrDefault(File.Exists);
+    /// <summary>The PresentMon that will be used: the one shipped in the tools folder, else CapFrameX's.</summary>
+    public static string? CounterPath => CounterPlaces.FirstOrDefault(File.Exists);
+
+    string? counter = CounterPath;
     Process? presentMon;
     int gamePid;
     string gameName = "";
