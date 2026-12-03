@@ -80,7 +80,7 @@ sealed class AgentHub : IDisposable
     /// empty after every restart until Claude's next step. A few KB in Lurkout's own folder.
     /// Codex needs none of this: its files are re-read on start.
     /// </summary>
-    static readonly string StatePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lurkout", "claude-state.json");
+    static readonly string StatePath = Path.Combine(SignedIn.LocalAppData, "Lurkout", "claude-state.json");
 
     sealed record SavedClaude(List<AgentSession> Sessions, LimitWindow? FiveHour, LimitWindow? Weekly, DateTime? LimitsAt);
 

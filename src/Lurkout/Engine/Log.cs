@@ -9,7 +9,7 @@ namespace Lurkout.Engine;
 static class Log
 {
     static readonly object Gate = new();
-    public static readonly string Path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lurkout", "lurkout.log");
+    public static readonly string Path = System.IO.Path.Combine(SignedIn.LocalAppData, "Lurkout", "lurkout.log");
 
     public static void Write(string area, string message)
     {

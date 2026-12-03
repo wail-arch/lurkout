@@ -11,10 +11,11 @@ sealed record Readings(
     double[] CoreLoads,       // % per core (the busier of each core's two threads)
     double? CpuPeak,          // highest temperature since the panel started
     string GpuName,
+    bool GpuBuiltIn,          // graphics built into the processor: no fan or memory of its own, and the processor's temperature
     double? GpuTemp,
     double GpuLoad,
     double? GpuPowerWatts,
-    double GpuFanPercent,
+    double? GpuFanPercent,    // null when the graphics chip has no fan to report
     double? GpuPeak,
     double VramUsedGb,
     double VramTotalGb,

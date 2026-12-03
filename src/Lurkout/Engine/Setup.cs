@@ -18,11 +18,17 @@ sealed record Check(string Key, string Name, CheckState State, string Detail, st
 static class Setup
 {
     public const string TaskName = "Lurkout";
-    static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    // The folders of the person signed in, which are not the running account's when Windows
+    // asked for another account's password to give Lurkout administrator rights (see SignedIn).
+    static readonly string Home = SignedIn.Home;
 
     /// <summary>Claude's settings folder: ~/.claude, unless CLAUDE_CONFIG_DIR moves it.</summary>
-    static string ClaudeFolder => Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } moved ? moved : Path.Combine(Home, ".claude");
-    static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lurkout");
+    static string ClaudeFolder => SignedIn.Env("CLAUDE_CONFIG_DIR") ?? Path.Combine(Home, ".claude");
+
+    /// <summary>Codex's folder: ~/.codex, unless CODEX_HOME moves it.</summary>
+    public static string CodexFolder => SignedIn.Env("CODEX_HOME") ?? Path.Combine(Home, ".codex");
+
+    public static readonly string DataFolder = Path.Combine(SignedIn.LocalAppData, "Lurkout");
     static string SettingsPath => Path.Combine(DataFolder, "settings.json");
 
     public static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Lurkout.exe");
@@ -36,7 +42,7 @@ static class Setup
         bool startup = taskCommand is not null;
         bool startupHere = startup && string.Equals(Path.GetFullPath(taskCommand!), ExePath, StringComparison.OrdinalIgnoreCase);
         string? claudeCli = FindClaudeCli();
-        bool claudeHere = Directory.Exists(ClaudeFolder) || claudeCli is not null;
+        bool claudeHere = Directory.Exists(ClaudeFolder) || claudeCli is not null || ClaudeDesktopHere();
         return
         [
             admin
@@ -59,12 +65,14 @@ static class Setup
                 : ClaudeConnected()
                     ? new Check("claude", "Claude", CheckState.Ready, "Connected. Sessions and limits come from the Lurkout add-on.", null)
                     : new Check("claude", "Claude", CheckState.NeedsAction,
-                        claudeCli is null ? "Claude is here, but its command-line program was not found to install the add-on."
+                        claudeCli is null ? "Claude is here, but Claude Code's program was not found to install the add-on. Open Claude Code once (the Code tab in the Claude app), then come back."
                                           : "Not connected. Installs the small Lurkout add-on in Claude, which reports sessions and limits to Lurkout.",
                         claudeCli is null ? null : "Connect"),
-            Directory.Exists(Path.Combine(Home, ".codex"))
+            Directory.Exists(CodexFolder)
                 ? new Check("codex", "Codex", CheckState.Ready, "Found. Nothing to set up: Lurkout reads Codex's own files.", null)
-                : new Check("codex", "Codex", CheckState.NotInstalled, "Codex is not installed.", null),
+                : CodexAppHere()
+                    ? new Check("codex", "Codex", CheckState.Ready, "Installed, not used yet. Its sessions appear here once you start one.", null)
+                    : new Check("codex", "Codex", CheckState.NotInstalled, "Codex is not installed.", null),
             Sonar.Installed
                 ? new Check("sonar", "SteelSeries Sonar", CheckState.Ready, "Found. The Audio tile controls its mixer.", null)
                 : new Check("sonar", "SteelSeries Sonar", CheckState.NotInstalled, "Not installed. The Audio tile needs it for now.", null),
@@ -73,9 +81,9 @@ static class Setup
 
     public static bool IsAdmin() => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
 
-    public static bool ClaudeInstalled() => Directory.Exists(ClaudeFolder) || FindClaudeCli() is not null;
+    public static bool ClaudeInstalled() => Directory.Exists(ClaudeFolder) || FindClaudeCli() is not null || ClaudeDesktopHere();
 
-    public static bool CodexInstalled() => Directory.Exists(Path.Combine(Home, ".codex"));
+    public static bool CodexInstalled() => Directory.Exists(CodexFolder) || CodexAppHere();
 
     /// <summary>Whether the Lurkout add-on is switched on in the person's Claude settings.</summary>
     public static bool ClaudeConnected()
@@ -93,15 +101,78 @@ static class Setup
     /// <summary>Claude Code's command-line program: on PATH, the standalone install, or the copy the desktop app keeps.</summary>
     static string? FindClaudeCli()
     {
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            foreach (var name in (string[])["claude.exe", "claude.cmd"])
-                if (File.Exists(Path.Combine(dir, name))) return Path.Combine(dir, name);
-        var standalone = Path.Combine(Home, ".local", "bin", "claude.exe");
-        if (File.Exists(standalone)) return standalone;
-        var desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Claude", "claude-code");
-        if (!Directory.Exists(desktop)) return null;
-        return new DirectoryInfo(desktop).EnumerateFiles("claude.exe", SearchOption.AllDirectories)
-            .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+        if (OnPath("claude.exe", "claude.cmd") is { } onPath) return onPath;
+
+        // The usual places each way of installing Claude Code puts it, for when PATH does not have it
+        // (PATH only changes for programs started after the install, and Lurkout may be older).
+        string[] known =
+        [
+            Path.Combine(Home, ".local", "bin", "claude.exe"),                                      // Anthropic's own installer
+            Path.Combine(SignedIn.LocalAppData, "Microsoft", "WinGet", "Links", "claude.exe"),      // winget
+            Path.Combine(SignedIn.RoamingAppData, "npm", "claude.cmd"),                             // npm install -g
+            Path.Combine(ClaudeFolder, "local", "node_modules", ".bin", "claude.cmd"),              // the older "local" install
+            Path.Combine(Home, ".bun", "bin", "claude.exe"),                                        // bun
+        ];
+        if (known.FirstOrDefault(File.Exists) is { } found) return found;
+
+        // The copy the desktop app keeps for itself, newest version first.
+        try
+        {
+            return ClaudeDesktopData()
+                .Select(data => new DirectoryInfo(Path.Combine(data, "claude-code")))
+                .Where(dir => dir.Exists)
+                .SelectMany(dir => dir.EnumerateFiles("claude.exe", SearchOption.AllDirectories))
+                .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// Where the Claude desktop app keeps its data: the ordinary install, and the Microsoft Store
+    /// kind, which Windows gives a private copy of the same folder under Packages.
+    /// </summary>
+    static IEnumerable<string> ClaudeDesktopData()
+    {
+        var folders = new List<string> { Path.Combine(SignedIn.RoamingAppData, "Claude") };
+        try
+        {
+            var packages = Path.Combine(SignedIn.LocalAppData, "Packages");
+            if (Directory.Exists(packages))
+                foreach (var package in Directory.EnumerateDirectories(packages, "*Claude*"))
+                    folders.Add(Path.Combine(package, "LocalCache", "Roaming", "Claude"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return folders.Where(Directory.Exists);
+    }
+
+    /// <summary>The Claude desktop app is on this PC, even if Claude Code has never been opened in it.</summary>
+    static bool ClaudeDesktopHere() =>
+        Directory.Exists(Path.Combine(SignedIn.LocalAppData, "AnthropicClaude")) || ClaudeDesktopData().Any();
+
+    /// <summary>The Codex app or command-line program is on this PC, even if it has never been used (so has no folder yet).</summary>
+    static bool CodexAppHere()
+    {
+        if (OnPath("codex.exe", "codex.cmd") is not null) return true;
+        if (File.Exists(Path.Combine(SignedIn.RoamingAppData, "npm", "codex.cmd"))) return true;
+        try
+        {
+            var packages = Path.Combine(SignedIn.LocalAppData, "Packages");
+            return Directory.Exists(packages) && Directory.EnumerateDirectories(packages, "OpenAI.Codex*").Any();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>The first of these program names found on PATH: the running account's, then the person's own when that is someone else.</summary>
+    static string? OnPath(params string[] names)
+    {
+        var paths = (Environment.GetEnvironmentVariable("PATH") ?? "") + Path.PathSeparator + (SignedIn.OtherAccount ? SignedIn.Env("Path") ?? "" : "");
+        foreach (var dir in paths.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (var name in names)
+            {
+                try { if (File.Exists(Path.Combine(dir.Trim('"'), name))) return Path.Combine(dir.Trim('"'), name); }
+                catch (ArgumentException) { }   // a PATH entry that is not a usable folder name
+            }
+        return null;
     }
 
     /// <summary>The add-on's catalog folder: next to Lurkout.exe when installed, or the project's when run from a build.</summary>
@@ -185,7 +256,8 @@ static class Setup
     {
         if (!on) return RunHidden("schtasks.exe", $"/Delete /TN \"{TaskName}\" /F", elevated: !IsAdmin()) == 0;
 
-        string user = WindowsIdentity.GetCurrent().Name;
+        // The person signed in, so the task opens Lurkout at their sign-in and not at the administrator's.
+        string user = SignedIn.AccountName;
         string xml = $"""
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -228,8 +300,27 @@ static class Setup
         try { CopyFolder(shipped, catalog); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (false, $"Could not copy the add-on: {e.Message}"); }
 
-        var (added, addOut) = RunCapture(cli, $"plugin marketplace add \"{catalog}\"");   // fails harmlessly if already added
-        var (installed, installOut) = RunCapture(cli, "plugin install lurkout-bridge@lurkout --scope user");
+        // Claude keeps its add-ons per Windows account, so this must run as the person signed in:
+        // run as the administrator account it would install into that account's Claude instead.
+        (int, string) Claude(string arguments)
+        {
+            if (!SignedIn.OtherAccount) return RunCapture(cli, arguments);
+            var asPerson = SignedIn.Run(cli, arguments, 60_000);
+            if (asPerson.Code != SignedIn.CouldNotStart) return asPerson;
+            // Windows would not start it as the person (its "Secondary Logon" service can be switched
+            // off). Second best: run it as this account, pointed at the person's folders.
+            Log.Write("setup", $"could not run Claude as {SignedIn.AccountName} ({Short(asPerson.Output)}); running it with their folders instead");
+            return RunCapture(cli, arguments, new()
+            {
+                ["USERPROFILE"] = SignedIn.Home,
+                ["HOME"] = SignedIn.Home,
+                ["APPDATA"] = SignedIn.RoamingAppData,
+                ["LOCALAPPDATA"] = SignedIn.LocalAppData,
+                ["CLAUDE_CONFIG_DIR"] = ClaudeFolder,
+            });
+        }
+        var (added, addOut) = Claude($"plugin marketplace add \"{catalog}\"");   // fails harmlessly if already added
+        var (installed, installOut) = Claude("plugin install lurkout-bridge@lurkout --scope user");
         Log.Write("setup", $"connect Claude: catalog {added} ({Short(addOut)}), install {installed} ({Short(installOut)})");
         return ClaudeConnected()
             ? (true, "Claude connected. Sessions started from now on report to Lurkout.")
@@ -252,7 +343,7 @@ static class Setup
     }
 
     /// <summary>Runs a program without a window and returns its exit code and what it printed.</summary>
-    static (int Code, string Output) RunCapture(string file, string arguments)
+    static (int Code, string Output) RunCapture(string file, string arguments, Dictionary<string, string>? environment = null)
     {
         try
         {
@@ -265,6 +356,8 @@ static class Setup
                 StandardOutputEncoding = System.Text.Encoding.UTF8,
                 StandardErrorEncoding = System.Text.Encoding.UTF8,
             };
+            if (environment is not null)
+                foreach (var (name, value) in environment) info.Environment[name] = value;
             using var p = Process.Start(info);
             if (p is null) return (-1, "");
             var output = p.StandardOutput.ReadToEndAsync();

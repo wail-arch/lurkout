@@ -39,6 +39,9 @@ sealed class HardwareMonitor : IDisposable
         {
             var cpu = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
             var gpu = nvidia is null ? PickMainGpu(computer) : null;
+            // Graphics built into the processor (Intel UHD / Iris Xe, AMD Radeon Graphics) has no
+            // temperature reading and no memory of its own: it sits in the processor and borrows the PC's memory.
+            bool builtIn = gpu is not null && First(gpu, SensorType.Temperature) is null && DedicatedMemoryMb(gpu) <= 0;
             var memory = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Memory && h.Name == "Total Memory")
                       ?? computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Memory);
 
@@ -68,6 +71,8 @@ sealed class HardwareMonitor : IDisposable
 
                 double? cpuTemp = CpuTemperature(cpu);
                 double? gpuTemp = Positive(nv is { } sample ? sample.Temp : Read(gpu, SensorType.Temperature, "GPU Core") ?? First(gpu, SensorType.Temperature));
+                if (builtIn) gpuTemp ??= cpuTemp;   // the same piece of silicon
+                var (vramUsedMb, vramTotalMb) = GpuMemoryMb(gpu);
                 if (cpuTemp > (cpuPeak ?? 0)) cpuPeak = cpuTemp;
                 if (gpuTemp > (gpuPeak ?? 0)) gpuPeak = gpuTemp;
 
@@ -114,13 +119,18 @@ sealed class HardwareMonitor : IDisposable
                     CoreLoads: CoreLoads(cpu),
                     CpuPeak: cpuPeak,
                     GpuName: Tidy(nvidia?.Name ?? gpu?.Name ?? "Graphics"),
+                    GpuBuiltIn: builtIn,
                     GpuTemp: gpuTemp,
-                    GpuLoad: nv?.Load ?? Read(gpu, SensorType.Load, "GPU Core") ?? 0,
-                    GpuPowerWatts: nv is null ? Read(gpu, SensorType.Power, "GPU Package") ?? Read(gpu, SensorType.Power, "GPU Core") : nv.Value.PowerWatts,
-                    GpuFanPercent: nv?.FanPercent ?? Max(gpu, SensorType.Control) ?? 0,
+                    // Cards name their load "GPU Core"; chips that only report through Windows give one
+                    // figure per kind of work ("D3D 3D", "D3D Video Decode"…), and the busiest is the load.
+                    GpuLoad: nv?.Load ?? Read(gpu, SensorType.Load, "GPU Core") ?? MaxNamed(gpu, SensorType.Load, "D3D") ?? 0,
+                    GpuPowerWatts: nv is null
+                        ? Read(gpu, SensorType.Power, "GPU Package") ?? Read(gpu, SensorType.Power, "GPU Core") ?? Positive(Read(gpu, SensorType.Power, "GPU Power"))
+                        : nv.Value.PowerWatts,
+                    GpuFanPercent: nv is null ? Max(gpu, SensorType.Control) : nv.Value.FanPercent,
                     GpuPeak: gpuPeak,
-                    VramUsedGb: nv?.MemoryUsedGb ?? (Read(gpu, SensorType.SmallData, "GPU Memory Used") ?? 0) / 1024,
-                    VramTotalGb: nv?.MemoryTotalGb ?? (Read(gpu, SensorType.SmallData, "GPU Memory Total") ?? 0) / 1024,
+                    VramUsedGb: nv?.MemoryUsedGb ?? vramUsedMb / 1024,
+                    VramTotalGb: nv?.MemoryTotalGb ?? vramTotalMb / 1024,
                     RamUsedGb: ramUsed,
                     RamTotalGb: ramUsed + ramFree,
                     DiskFreeGb: diskFree,
@@ -148,7 +158,33 @@ sealed class HardwareMonitor : IDisposable
     {
         var gpus = computer.Hardware.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel).ToList();
         foreach (var g in gpus) g.Update();
-        return gpus.OrderByDescending(g => Read(g, SensorType.SmallData, "GPU Memory Total") ?? 0).FirstOrDefault();
+        // Memory of its own first: a built-in chip's "memory" is the PC's, and can be the larger number.
+        return gpus.OrderByDescending(DedicatedMemoryMb).ThenByDescending(g => GpuMemoryMb(g).Total).FirstOrDefault();
+    }
+
+    /// <summary>The card's own memory in MB, or 0 for a chip that has none (or does not say).</summary>
+    static double DedicatedMemoryMb(IHardware gpu) =>
+        Positive(Read(gpu, SensorType.SmallData, "GPU Memory Total")) ?? Positive(Read(gpu, SensorType.SmallData, "D3D Dedicated Memory Total")) ?? 0;
+
+    /// <summary>
+    /// Graphics memory used and total, in MB. The names differ by maker: a card's own count, then
+    /// Windows' count of the card's own memory, then the memory a built-in chip shares with the PC.
+    /// </summary>
+    static (double Used, double Total) GpuMemoryMb(IHardware? gpu)
+    {
+        foreach (var (used, total) in new[] { ("GPU Memory Used", "GPU Memory Total"), ("D3D Dedicated Memory Used", "D3D Dedicated Memory Total"), ("D3D Shared Memory Used", "D3D Shared Memory Total") })
+            if (Positive(Read(gpu, SensorType.SmallData, total)) is { } size) return (Read(gpu, SensorType.SmallData, used) ?? 0, size);
+        return (0, 0);
+    }
+
+    /// <summary>The highest reading among those of a type whose name starts with the given words.</summary>
+    static double? MaxNamed(IHardware? hardware, SensorType type, string start)
+    {
+        if (hardware is null) return null;
+        double? max = null;
+        foreach (var s in hardware.Sensors)
+            if (s.SensorType == type && s.Name.StartsWith(start, StringComparison.Ordinal) && s.Value is { } v && v > (max ?? double.MinValue)) max = v;
+        return max;
     }
 
     /// <summary>The processor's overall temperature. Reads as zero without administrator rights, which is reported as "unknown".</summary>
