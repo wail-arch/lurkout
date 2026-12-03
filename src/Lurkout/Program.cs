@@ -55,6 +55,7 @@ static class Program
         if (replaceAt >= 0 && replaceAt + 1 < args.Length && int.TryParse(args[replaceAt + 1], out int oldPid)) WaitForExit(oldPid);
         using var single = testing ? null : TakeSingleInstance();
         if (!testing && single is null) { ShowOtherCopy(); return 0; }
+        if (SignedIn.OtherAccount) Log.Write("setup", $"running as {Environment.UserName}, for {SignedIn.AccountName}: using {SignedIn.Home}");
 
         var app = new Application { ShutdownMode = snapshotPath is null ? ShutdownMode.OnMainWindowClose : ShutdownMode.OnExplicitShutdown };
         var panel = new PanelView();
