@@ -23,8 +23,8 @@ sealed class CodexWatcher : IDisposable
     public event Action<IReadOnlyList<AgentSession>, LimitWindow?, LimitWindow?, DateTime?>? Changed;
 
     // LURKOUT_CODEX_HOME points at another folder laid out like ~/.codex, for replaying recorded sessions in tests.
-    readonly string root = Environment.GetEnvironmentVariable("LURKOUT_CODEX_HOME") is { Length: > 0 } test ? test
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
+    // Otherwise the Codex folder of the person signed in, even when Lurkout runs as another (administrator) account.
+    readonly string root = Environment.GetEnvironmentVariable("LURKOUT_CODEX_HOME") is { Length: > 0 } test ? test : Setup.CodexFolder;
     readonly Dictionary<string, Track> tracks = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, string> titles = new();
     readonly CancellationTokenSource stop = new();
