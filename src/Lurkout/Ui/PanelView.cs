@@ -166,15 +166,18 @@ sealed class PanelView : Canvas
         ShowMemory(cpu, r.RamUsedGb, r.RamTotalGb, RamWarn, RamBad);
 
         // GPU
-        var gpuLevel = Theme.LevelFor(r.GpuTemp, GpuWarn, GpuBad);
-        fan.Set(r.GpuTemp, r.GpuFanPercent, GpuWarn, GpuBad);
-        gpu.Model.Text = r.GpuName;
+        // Graphics built into the processor shows the processor's temperature, so it is judged by the processor's limits.
+        var (gpuWarn, gpuBad) = r.GpuBuiltIn ? (CpuWarn, CpuBad) : (GpuWarn, GpuBad);
+        var gpuLevel = Theme.LevelFor(r.GpuTemp, gpuWarn, gpuBad);
+        fan.Set(r.GpuTemp, r.GpuFanPercent ?? 0, gpuWarn, gpuBad);
+        gpu.Model.Text = r.GpuBuiltIn ? r.GpuName + " · built into the CPU" : r.GpuName;
         gpu.Chip.Show(gpuLevel, "Warm", "Hot");
-        Caption(gpu.Caption,
-            ("Load", Percent(r.GpuLoad)),
-            ("Fan", Percent(r.GpuFanPercent)),
-            ("Power", r.GpuPowerWatts is { } w ? string.Create(Plain, $"{w:0} W") : "–"),
-            ("Peak", Degrees(r.GpuPeak)));
+        var power = ("Power", r.GpuPowerWatts is { } w ? string.Create(Plain, $"{w:0} W") : "–");
+        if (r.GpuFanPercent is { } fanPercent)
+            Caption(gpu.Caption, ("Load", Percent(r.GpuLoad)), ("Fan", Percent(fanPercent)), power, ("Peak", Degrees(r.GpuPeak)));
+        else
+            Caption(gpu.Caption, ("Load", Percent(r.GpuLoad)), power, ("Peak", Degrees(r.GpuPeak)));   // no fan of its own to report
+        gpu.MemoryName.Text = r.GpuBuiltIn ? "Shared memory" : "Video memory";
         ShowMemory(gpu, r.VramUsedGb, r.VramTotalGb, VramWarn, VramBad);
 
         Caption(network, 20, ("Network", string.Create(Plain, $"{r.NetDownMbps:0.0}")), ("down,", string.Create(Plain, $"{r.NetUpMbps:0.0}")), ("up Mb/s", ""));
@@ -183,7 +186,7 @@ sealed class PanelView : Canvas
 
     // ------------------------------------------------------------------ building
 
-    sealed record Half(TextBlock Model, Chip Chip, TextBlock Caption, Chip MemoryChip, TextBlock Amount, CellsView Cells);
+    sealed record Half(TextBlock Model, Chip Chip, TextBlock Caption, TextBlock MemoryName, Chip MemoryChip, TextBlock Amount, CellsView Cells);
 
     Half BuildHalf(double x, string name, UIElement shape, string memoryName, CellsKind kind)
     {
@@ -216,7 +219,8 @@ sealed class PanelView : Canvas
         Place(new Border { Width = inner, Height = 1, Background = Theme.Line }, x, 356);
         var row = new Grid { Width = inner, Height = 26 };
         var left = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
-        left.Children.Add(Text(memoryName, 12.5, Theme.Ink2));
+        var memoryLabel = Text(memoryName, 12.5, Theme.Ink2);
+        left.Children.Add(memoryLabel);
         var memoryChip = new Chip { Margin = new Thickness(8, 0, 0, 0) };
         left.Children.Add(memoryChip);
         var amount = Text("", 12.5, Theme.Ink2);
@@ -229,7 +233,7 @@ sealed class PanelView : Canvas
         var cells = new CellsView(kind) { RenderTransform = new ScaleTransform(inner / 300, inner / 300) };
         Place(cells, x, 394);
 
-        return new Half(model, chip, caption, memoryChip, amount, cells);
+        return new Half(model, chip, caption, memoryLabel, memoryChip, amount, cells);
     }
 
     void ShowMemory(Half half, double usedGb, double totalGb, double warnPercent, double badPercent)
