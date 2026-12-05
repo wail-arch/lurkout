@@ -40,18 +40,55 @@ static class Screens
         return monitors.Select(m => Describe(m, names)).OfType<Screen>().ToList();
     }
 
-    static Screen? Describe(IntPtr monitor, Dictionary<string, (string Path, string Name)> names)
+    static Screen? Describe(IntPtr monitor, Dictionary<string, Link> names)
     {
         var info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>() };
         if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return null;
-        var (path, name) = names.TryGetValue(info.szDevice, out var known) ? known : ("", info.szDevice);
+        var (path, name) = names.TryGetValue(info.szDevice, out var known) ? (known.Path, known.Name) : ("", info.szDevice);
         return new Screen(path, name.Length > 0 ? name : info.szDevice, info.rcMonitor, info.rcWork);
     }
 
-    /// <summary>Windows' display names (\\.\DISPLAY2) mapped to each monitor's connection and own name.</summary>
-    static Dictionary<string, (string Path, string Name)> Names()
+    /// <summary>
+    /// Keeps HDR off on the screen showing this window, unless it is the main screen. Windows' HDR
+    /// shortcut (Win+Alt+B) switches every screen that says it can do HDR, and a small side screen
+    /// usually only looks washed out in it. Returns the screen's name when HDR was switched off,
+    /// null when there was nothing to do; <paramref name="failed"/> tells when Windows refused.
+    /// </summary>
+    public static string? KeepHdrOffBeside(IntPtr window, out bool failed)
     {
-        var names = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
+        failed = false;
+        try
+        {
+            var info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>() };
+            var monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+            if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info) || (info.dwFlags & MONITORINFOF_PRIMARY) != 0) return null;
+            if (!Names().TryGetValue(info.szDevice, out var link)) return null;
+
+            var color = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO();
+            color.header = Header(DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, Marshal.SizeOf(color), link.Adapter, link.TargetId);
+            if (DisplayConfigGetDeviceInfo(ref color) != 0 || (color.value & AdvancedColorEnabled) == 0) return null;
+
+            var off = new DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE { value = 0 };
+            off.header = Header(DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE, Marshal.SizeOf(off), link.Adapter, link.TargetId);
+            int result = DisplayConfigSetDeviceInfo(ref off);
+            if (result != 0) throw new InvalidOperationException($"Windows error {result}");
+            return link.Name.Length > 0 ? link.Name : info.szDevice;
+        }
+        catch (Exception e) when (e is InvalidOperationException or EntryPointNotFoundException or DllNotFoundException)
+        {
+            Log.Write("screen", $"could not switch HDR off on the side screen: {e.Message}");
+            failed = true;
+            return null;
+        }
+    }
+
+    /// <summary>A monitor as Windows' display settings know it: connection, own name, and where to ask about it.</summary>
+    readonly record struct Link(string Path, string Name, LUID Adapter, uint TargetId);
+
+    /// <summary>Windows' display names (\\.\DISPLAY2) mapped to each monitor's connection and own name.</summary>
+    static Dictionary<string, Link> Names()
+    {
+        var names = new Dictionary<string, Link>(StringComparer.OrdinalIgnoreCase);
         try
         {
             if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out uint pathCount, out uint modeCount) != 0) return names;
@@ -65,7 +102,8 @@ static class Screens
                 var target = new DISPLAYCONFIG_TARGET_DEVICE_NAME();
                 target.header = Header(DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, Marshal.SizeOf(target), path.targetInfo.adapterId, path.targetInfo.id);
                 if (DisplayConfigGetDeviceInfo(ref source) == 0 && DisplayConfigGetDeviceInfo(ref target) == 0)
-                    names[source.viewGdiDeviceName] = (target.monitorDevicePath ?? "", target.monitorFriendlyDeviceName ?? "");
+                    names[source.viewGdiDeviceName] = new Link(target.monitorDevicePath ?? "", target.monitorFriendlyDeviceName ?? "",
+                        path.targetInfo.adapterId, path.targetInfo.id);
             }
         }
         catch (Exception e) when (e is EntryPointNotFoundException or DllNotFoundException) { }
@@ -77,8 +115,29 @@ static class Screens
 
     // ------------------------------------------------------------------ Windows
 
-    const uint MONITOR_DEFAULTTONEAREST = 2, QDC_ONLY_ACTIVE_PATHS = 2;
-    const int DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2;
+    const uint MONITOR_DEFAULTTONEAREST = 2, QDC_ONLY_ACTIVE_PATHS = 2, MONITORINFOF_PRIMARY = 1, AdvancedColorEnabled = 0x2;
+    const int DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2,
+              DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO = 9, DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE = 10;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
+    {
+        public DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+        public uint value, colorEncoding, bitsPerColorChannel;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE
+    {
+        public DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+        public uint value;   // 1 = on, 0 = off
+    }
+
+    [DllImport("user32.dll")]
+    static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO request);
+
+    [DllImport("user32.dll")]
+    static extern int DisplayConfigSetDeviceInfo(ref DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE request);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct MONITORINFOEX

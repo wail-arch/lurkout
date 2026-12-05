@@ -53,6 +53,8 @@ needs a look.
 - **Esc**, or a double-click on the top bar, leaves full screen.
 - Lurkout remembers the screen you left it on, and whether it was full screen, and opens there
   next time. If that screen is not plugged in, it opens as an ordinary window on your main screen.
+- Windows' HDR shortcut (**Win+Alt+B**) switches every screen that can do HDR. Lurkout switches the
+  side screen it is on straight back, so only your main screen goes HDR. The side screen blinks once.
 - **Ctrl+Alt+M** mutes and unmutes your mic from anywhere.
 - Lurkout has an icon by the clock (Windows may first put it behind the **^** arrow; drag it
   out to keep it in view). It turns red while your mic is muted, shows temperatures when you

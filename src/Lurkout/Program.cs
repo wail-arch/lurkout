@@ -223,7 +223,7 @@ static class Program
 /// </summary>
 sealed class PanelWindow : Window
 {
-    const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3, WM_HOTKEY = 0x0312, WM_EXITSIZEMOVE = 0x0232, HotkeyMic = 1;
+    const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3, WM_HOTKEY = 0x0312, WM_EXITSIZEMOVE = 0x0232, WM_DISPLAYCHANGE = 0x007E, HotkeyMic = 1;
     const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000, VK_M = 0x4D;
     const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
 
@@ -281,6 +281,9 @@ sealed class PanelWindow : Window
         handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         System.Windows.Interop.HwndSource.FromHwnd(handle).AddHook(Hook);
         Reopen();
+        var hdrCheck = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        hdrCheck.Tick += (_, _) => KeepSideScreenSdr("regular check");
+        hdrCheck.Start();
         bool shortcut = RegisterHotKey(handle, HotkeyMic, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_M);
         panel.Audio.Shortcut = shortcut ? "Ctrl+Alt+M" : null;   // taken by another app: no hint shown
 
@@ -356,7 +359,22 @@ sealed class PanelWindow : Window
         if (msg == WM_HOTKEY && wParam.ToInt32() == HotkeyMic) { Log.Write("key", "Ctrl+Alt+M"); toggleMic(); handled = true; }
         else if (msg == WM_MOUSEACTIVATE && fullScreen) { handled = true; return MA_NOACTIVATE; }
         else if (msg == WM_EXITSIZEMOVE && !fullScreen) Remember();   // the person finished dragging or resizing it
+        else if (msg == WM_DISPLAYCHANGE) Dispatcher.BeginInvoke(() => KeepSideScreenSdr("display change"));
         return IntPtr.Zero;
+    }
+
+    DateTime hdrRetryAfter;
+
+    /// <summary>
+    /// Windows' HDR shortcut (Win+Alt+B) turns HDR on for every screen that says it can show it. The
+    /// side screen Lurkout lives on is switched straight back, so only the main screen goes HDR.
+    /// Checked when Windows reports a display change and every two seconds (HDR does not always count as one).
+    /// </summary>
+    void KeepSideScreenSdr(string when)
+    {
+        if (handle == IntPtr.Zero || DateTime.UtcNow < hdrRetryAfter) return;
+        if (Screens.KeepHdrOffBeside(handle, out bool failed) is { } name) Log.Write("screen", $"HDR switched off on {name} ({when})");
+        if (failed) hdrRetryAfter = DateTime.UtcNow.AddMinutes(1);   // do not keep trying (and logging) every two seconds
     }
 
     void ToggleFullScreen(bool remember = true)
