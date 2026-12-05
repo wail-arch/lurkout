@@ -218,17 +218,23 @@ static class Program
 /// whatever is in front (your game keeps it); double-click the top bar to leave full screen.
 /// Ctrl+Alt+M mutes and unmutes the mic from anywhere, game included.
 /// Closing the window hides it to the tray icon, which keeps Lurkout running; Quit is in its menu.
+/// It remembers the screen it was left on and whether it was full screen, and opens there next time
+/// when that screen is plugged in (otherwise as an ordinary window on the main screen).
 /// </summary>
 sealed class PanelWindow : Window
 {
-    const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3, WM_HOTKEY = 0x0312, HotkeyMic = 1;
+    const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3, WM_HOTKEY = 0x0312, WM_EXITSIZEMOVE = 0x0232, HotkeyMic = 1;
     const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000, VK_M = 0x4D;
+    const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
 
     readonly PanelView panel;
     readonly Action toggleMic;
     readonly TrayIcon? tray;
     bool fullScreen, micMuted;
     string? cpuTemp, gpuTemp;
+    IntPtr handle;
+    Screens.Px normal;        // the ordinary (not full screen) window's last spot, in screen pixels
+    Screens.Px? placedAt;     // where the window was put on opening, to check Windows kept it there
 
     public PanelWindow(PanelView panel, Action toggleMic, bool tray)
     {
@@ -260,13 +266,21 @@ sealed class PanelWindow : Window
         {
             if (fullScreen && e.ClickCount == 2 && e.GetPosition(panel).Y < 46) ToggleFullScreen();
         };
+        // WPF sets the window's first size after it is placed, in its own units; put the spot back if that moved it.
+        Loaded += (_, _) =>
+        {
+            if (placedAt is not { } spot || fullScreen) return;
+            GetWindowRect(handle, out var now);
+            if (now != spot) SetWindowPos(handle, IntPtr.Zero, spot.Left, spot.Top, spot.Width, spot.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        };
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         System.Windows.Interop.HwndSource.FromHwnd(handle).AddHook(Hook);
+        Reopen();
         bool shortcut = RegisterHotKey(handle, HotkeyMic, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_M);
         panel.Audio.Shortcut = shortcut ? "Ctrl+Alt+M" : null;   // taken by another app: no hint shown
 
@@ -341,17 +355,73 @@ sealed class PanelWindow : Window
         if (msg == Program.ShowMessage) { ShowPanel(); handled = true; return IntPtr.Zero; }
         if (msg == WM_HOTKEY && wParam.ToInt32() == HotkeyMic) { Log.Write("key", "Ctrl+Alt+M"); toggleMic(); handled = true; }
         else if (msg == WM_MOUSEACTIVATE && fullScreen) { handled = true; return MA_NOACTIVATE; }
+        else if (msg == WM_EXITSIZEMOVE && !fullScreen) Remember();   // the person finished dragging or resizing it
         return IntPtr.Zero;
     }
 
-    void ToggleFullScreen()
+    void ToggleFullScreen(bool remember = true)
     {
+        if (!fullScreen) GetWindowRect(handle, out normal);
         fullScreen = !fullScreen;
         WindowState = WindowState.Normal;       // must leave maximised before changing the border
         WindowStyle = fullScreen ? WindowStyle.None : WindowStyle.SingleBorderWindow;
         ResizeMode = fullScreen ? ResizeMode.NoResize : ResizeMode.CanResize;
         WindowState = fullScreen ? WindowState.Maximized : WindowState.Normal;
+        if (remember) Remember();
     }
+
+    /// <summary>
+    /// Notes the screen the panel is on and whether it is full screen. Called only after the person
+    /// moves it or presses F11, so a screen Windows moved it off (switched off, unplugged) is not forgotten.
+    /// </summary>
+    void Remember()
+    {
+        if (!fullScreen) GetWindowRect(handle, out normal);
+        if (Screens.Of(handle) is not { } screen) return;
+        var place = new PanelPlace(screen.Path, screen.Name, fullScreen,
+            normal.Left - screen.Bounds.Left, normal.Top - screen.Bounds.Top, normal.Width, normal.Height);
+        if (Setup.Place() == place) return;
+        Setup.SavePlace(place);
+        Log.Write("window", $"remembered: {screen.Name}{(fullScreen ? ", full screen" : "")}");
+    }
+
+    /// <summary>Opens on the remembered screen, full screen if it was, when that screen is plugged in.</summary>
+    void Reopen()
+    {
+        if (Setup.Place() is not { } place) return;
+        if (Screens.Find(place.ScreenPath, place.ScreenName) is not { } screen)
+        {
+            Log.Write("window", $"{place.ScreenName} is not connected: opening on the main screen");
+            return;
+        }
+        // The same spot on that screen, kept inside it in case its size or layout changed.
+        var work = screen.Work;
+        int width = Math.Max(place.Width, 400), height = Math.Max(place.Height, 250), left, top;
+        if (width <= work.Width && height <= work.Height)
+        {
+            left = Math.Min(Math.Max(screen.Bounds.Left + place.X, work.Left), work.Right - width);
+            top = Math.Min(Math.Max(screen.Bounds.Top + place.Y, work.Top), work.Bottom - height);
+        }
+        else
+        {
+            // Too big for the screen (a window dragged onto a screen with larger text grows with it):
+            // three quarters of the screen, in the middle, so leaving full screen gives a window that fits.
+            (width, height) = (work.Width * 3 / 4, work.Height * 3 / 4);
+            (left, top) = (work.Left + (work.Width - width) / 2, work.Top + (work.Height - height) / 2);
+        }
+        // Twice: the first move can rescale the window (screens with different text sizes); the second sets the exact size.
+        for (int i = 0; i < 2; i++) SetWindowPos(handle, IntPtr.Zero, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        normal = new Screens.Px(left, top, left + width, top + height);
+        placedAt = normal;
+        if (place.FullScreen) ToggleFullScreen(remember: false);
+        Log.Write("window", $"opened on {screen.Name}{(place.FullScreen ? ", full screen" : "")}");
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool GetWindowRect(IntPtr hwnd, out Screens.Px rect);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint key);

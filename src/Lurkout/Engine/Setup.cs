@@ -387,8 +387,8 @@ static class Setup
 
     // ------------------------------------------------------------------ first start
 
-    /// <summary>What Lurkout remembers between starts. Missing fields read as false.</summary>
-    sealed record Settings(bool SetupSeen = false, bool TrayTipShown = false);
+    /// <summary>What Lurkout remembers between starts. Missing fields read as false (or nothing).</summary>
+    sealed record Settings(bool SetupSeen = false, bool TrayTipShown = false, PanelPlace? Place = null);
 
     static Settings LoadSettings()
     {
@@ -414,4 +414,20 @@ static class Setup
     public static bool TrayTipShown() => LoadSettings().TrayTipShown;
 
     public static void MarkTrayTipShown() => SaveSettings(LoadSettings() with { TrayTipShown = true });
+
+    /// <summary>Where the panel was left, or null before it was ever moved or made full screen.</summary>
+    public static PanelPlace? Place() => LoadSettings().Place;
+
+    /// <summary>Remembers where the panel is. Writes only when that changed.</summary>
+    public static void SavePlace(PanelPlace place)
+    {
+        var settings = LoadSettings();
+        if (settings.Place != place) SaveSettings(settings with { Place = place });
+    }
 }
+
+/// <summary>
+/// Where the panel was left: the screen (see <see cref="Screens"/>), whether it was full screen, and
+/// the ordinary window's spot and size in pixels, counted from that screen's top-left corner.
+/// </summary>
+sealed record PanelPlace(string ScreenPath, string ScreenName, bool FullScreen, int X, int Y, int Width, int Height);

@@ -51,6 +51,8 @@ needs a look.
 - Drag the window to the side screen and press **F11** for full screen.
 - In full screen, clicking the panel does not take focus from your game.
 - **Esc**, or a double-click on the top bar, leaves full screen.
+- Lurkout remembers the screen you left it on, and whether it was full screen, and opens there
+  next time. If that screen is not plugged in, it opens as an ordinary window on your main screen.
 - **Ctrl+Alt+M** mutes and unmutes your mic from anywhere.
 - Lurkout has an icon by the clock (Windows may first put it behind the **^** arrow; drag it
   out to keep it in view). It turns red while your mic is muted, shows temperatures when you
